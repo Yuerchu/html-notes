@@ -1,0 +1,38 @@
+@layer components {
+  .nv-compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .nv-compare__card {
+    --ui-card-padding: var(--space-4);
+
+    gap: var(--space-2);
+  }
+
+  .nv-compare__card .ui-card__heading {
+    font: var(--text-headline);
+    font-weight: 600;
+  }
+
+  .nv-compare__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .nv-compare__card[data-tone='success'] .nv-compare__title {
+    color: var(--success-fg);
+  }
+
+  .nv-compare__card[data-tone='danger'] .nv-compare__title {
+    color: var(--danger-fg);
+  }
+
+  @media (max-width: 640px) {
+    .nv-compare {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

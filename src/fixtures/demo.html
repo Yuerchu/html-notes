@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+:root { --bg: #ffffff; --fg: #111827; --line: #d1d5db; --on: #2563eb; }
+:root[data-theme="dark"] { --bg: #0d1117; --fg: #e5e7eb; --line: #30363d; --on: #58a6ff; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.6 system-ui, sans-serif; }
+.app { display: grid; grid-template-columns: 140px 1fr; min-height: calc(100vh - 24px); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+nav { border-right: 1px solid var(--line); padding: 8px; }
+nav button { display: block; width: 100%; margin: 2px 0; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+nav button[aria-current="page"] { background: var(--on); color: #fff; }
+main { padding: 16px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<script>
+const pages = {
+  '密钥列表': '<p>这里列出用户自带的 API key，删除后立即失效。</p>',
+  '新增密钥': '<p>填写服务商与密钥，保存前会先校验一次。</p>',
+  '用量': '<p>按天汇总每个密钥的调用次数。</p><p>计费规则见 <a href="https://example.com/pricing">价格说明</a>。</p>',
+}
+let current = '密钥列表'
+function render() {
+  document.getElementById('nav').innerHTML = Object.keys(pages)
+    .map((p) => `<button ${p === current ? 'aria-current="page"' : ''}>${p}</button>`).join('')
+  document.getElementById('main').innerHTML = `<h3>${current}</h3>` + pages[current]
+}
+document.getElementById('nav').addEventListener('click', (e) => {
+  if (e.target.tagName === 'BUTTON') { current = e.target.textContent; render() }
+})
+render()
+</script>
+</body>
+</html>

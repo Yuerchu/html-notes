@@ -1,0 +1,32 @@
+@layer components {
+  .nv-tabs__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+  }
+
+  .nv-tabs__panel[data-inert] {
+    display: none;
+  }
+
+  .nv-tabs__print-label {
+    display: none;
+    font: var(--text-headline);
+    font-weight: 600;
+  }
+
+  @media print {
+    .nv-tabs .ui-tab-list__scroller {
+      display: none;
+    }
+
+    .nv-tabs__panel[data-inert] {
+      display: flex;
+    }
+
+    .nv-tabs__print-label {
+      display: block;
+    }
+  }
+}

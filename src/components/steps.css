@@ -1,0 +1,50 @@
+@layer components {
+  .x-steps :is(ol, ul) {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    counter-reset: x-step;
+    list-style: none;
+  }
+
+  .x-steps li {
+    position: relative;
+    margin: 0;
+    padding: 0 0 var(--space-4) var(--space-6);
+    border-left: 1px solid var(--border);
+  }
+
+  .x-steps li:last-child {
+    padding-bottom: 0;
+    border-left-color: transparent;
+  }
+
+  .x-steps li::before {
+    position: absolute;
+    top: 0;
+    left: -11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-pill);
+    background: var(--ink);
+    color: var(--ink-fg);
+    content: counter(x-step);
+    counter-increment: x-step;
+    font: var(--text-caption);
+    font-weight: 600;
+  }
+
+  .x-steps li > p {
+    margin: 0;
+  }
+
+  @media print {
+    .x-steps li {
+      break-inside: avoid;
+    }
+  }
+}

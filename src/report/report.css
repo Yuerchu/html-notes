@@ -1,0 +1,167 @@
+@layer components {
+  .nv-section-card .ui-card__heading {
+    font: var(--text-headline);
+    font-weight: 600;
+  }
+
+  .nv-titled {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .nv-titled__heading {
+    margin: 0;
+    font: var(--text-headline);
+    font-weight: 600;
+  }
+
+  .nv-muted-note {
+    color: var(--text-secondary);
+    font: var(--text-caption);
+  }
+
+  /* ---------- kpi-row ---------- */
+  .nv-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .nv-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  /* ---------- ranking ---------- */
+  .nv-ranking {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .nv-ranking__row {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    font: var(--text-small);
+  }
+
+  .nv-ranking__label {
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nv-ranking__track {
+    overflow: hidden;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--surface-muted);
+  }
+
+  .nv-ranking__bar {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--series-1);
+  }
+
+  .nv-ranking__value {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- avatars ---------- */
+  .nv-people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .nv-person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    font: var(--text-small);
+  }
+
+  .nv-person__count {
+    color: var(--text-secondary);
+    font: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- heatmap ---------- */
+  .nv-heatmap {
+    overflow-x: auto;
+  }
+
+  .nv-heatmap__grid {
+    display: inline-grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px;
+    color: var(--text-secondary);
+    font: var(--text-caption);
+  }
+
+  .nv-heatmap__months,
+  .nv-heatmap__weeks {
+    display: flex;
+    gap: 3px;
+  }
+
+  .nv-heatmap__month {
+    flex-shrink: 0;
+    width: 11px;
+    overflow: visible;
+    white-space: nowrap;
+  }
+
+  .nv-heatmap__weekdays,
+  .nv-heatmap__week {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .nv-heatmap__weekdays {
+    margin-right: var(--space-1);
+  }
+
+  .nv-heatmap__weekday {
+    display: flex;
+    align-items: center;
+    height: 11px;
+    line-height: 1;
+  }
+
+  .nv-heatmap__day {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 640px) {
+    .nv-kpi-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

@@ -1,0 +1,3 @@
+# 本文件不是 monorepo 声明——只为承载 pnpm 设置而存在。
+onlyBuiltDependencies:
+  - esbuild

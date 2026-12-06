@@ -1,0 +1,60 @@
+@layer components {
+  .nv-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .nv-checklist__progress {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .nv-checklist__bar {
+    flex: 1;
+  }
+
+  .nv-checklist__count {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font: var(--text-small);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nv-checklist__items ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .nv-checklist__items li {
+    margin: 0;
+  }
+
+  .nv-checklist__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font: var(--text-caption);
+  }
+
+  .nv-checklist__label {
+    font: var(--text-body);
+  }
+
+  .nv-checklist__label p {
+    display: inline;
+    margin: 0;
+  }
+
+  .nv-checklist__label input {
+    display: none;
+  }
+}

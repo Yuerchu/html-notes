@@ -1,0 +1,50 @@
+@layer components {
+  /* 图片 / Mermaid 外框：点图放大，右上角工具条悬停或键盘聚焦时出现 */
+  .nv-figure {
+    position: relative;
+  }
+
+  .nv-figure__open {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: zoom-in;
+  }
+
+  .nv-figure__open[data-focus-visible] {
+    border-radius: var(--radius-panel);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .nv-figure__tools {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-item);
+    background: var(--surface);
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-standard);
+  }
+
+  .nv-figure:hover .nv-figure__tools,
+  .nv-figure:focus-within .nv-figure__tools {
+    opacity: 1;
+  }
+
+  /* 触屏没有悬停：工具条常驻 */
+  @media (hover: none) {
+    .nv-figure__tools {
+      opacity: 1;
+    }
+  }
+}

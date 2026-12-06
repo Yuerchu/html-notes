@@ -1,0 +1,71 @@
+@layer components {
+  .nv-flow-chart {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .nv-flow-chart__cell {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .nv-flow-chart__arrow {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+  }
+
+  .nv-flow-chart__step {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+  }
+
+  .nv-step {
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    gap: var(--space-2);
+    height: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-item);
+    background: var(--surface);
+  }
+
+  .nv-step__icon {
+    color: var(--accent-strong);
+  }
+
+  .nv-step__text {
+    min-width: 0;
+  }
+
+  .nv-step__label {
+    font: var(--text-body-medium);
+  }
+
+  .nv-step__sub {
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font: var(--text-caption);
+  }
+
+  @media (max-width: 640px) {
+    .nv-flow-chart,
+    .nv-flow-chart__cell {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .nv-flow-chart__arrow {
+      align-self: center;
+      transform: rotate(90deg);
+    }
+  }
+}

@@ -1,0 +1,10 @@
+@layer components {
+  @media print {
+    .nv-faq .ui-disclosure__panel[hidden] {
+      display: block !important;
+      height: auto !important;
+      content-visibility: visible !important;
+      overflow: visible !important;
+    }
+  }
+}

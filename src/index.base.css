@@ -1,0 +1,423 @@
+/* 基础 CSS：yuerchu-ui 的 token + 全局规则，加上 html-notes 自己的正文排版。
+   组件样式不在这里：每个组件 import 自己的 .css，CLI 按 entry 装配（dev 由 vite 处理）。
+   build-lib 用 esbuild 打包本文件（解析 @import）。 */
+@import '@yuerchu/ui/styles/index.css';
+
+/* 字体例外：html-notes 产物是单文件，不内嵌字体文件，一律用系统字体。
+   yuerchu-ui 的 lib/fonts（Noto Sans SC / Maple Mono）刻意不引入。
+   覆盖写在 :root 上：--text-* 字体组在 :root 求值，这里改了它们跟着变。 */
+:root {
+  --font-sans:
+    system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
+  /* 顶栏高度：正文标题的 scroll-margin 与目录的 scroll-spy 偏移共用 */
+  --nv-topbar-height: 56px;
+}
+
+@layer base {
+  body {
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  /* ---------- 页面骨架 ---------- */
+  .nv-page {
+    box-sizing: border-box;
+    width: 100%;
+    margin-inline: auto;
+    padding: var(--space-8) var(--page-gutter) var(--space-12);
+  }
+
+  .nv-page[data-width='prose'] {
+    max-width: calc(768px + 2 * var(--page-gutter));
+  }
+
+  .nv-page[data-width='wide'] {
+    max-width: calc(896px + 2 * var(--page-gutter));
+  }
+
+  .nv-page__header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-8);
+  }
+
+  .nv-page__title {
+    margin: 0;
+    font: var(--text-display);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .nv-page__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .nv-page__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  .nv-page__footer {
+    margin-top: var(--space-12);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font: var(--text-caption);
+  }
+
+  .nv-mono {
+    font-family: var(--font-mono);
+  }
+
+  /* 容器里的 markdown 块（段落、列表、代码块）上下留一点间距 */
+  .nv-flow > * + * {
+    margin-top: var(--space-2);
+  }
+
+  .nv-flow code {
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- 正文排版（react-markdown 基础元素） ---------- */
+  .nv-prose {
+    font: var(--text-body-lg);
+    line-height: 1.75;
+  }
+
+  .nv-h2 {
+    margin: var(--space-4) 0 0;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+    font: var(--text-title-2);
+    letter-spacing: var(--tracking-tight);
+    scroll-margin-top: calc(var(--nv-topbar-height) + var(--space-4));
+  }
+
+  .nv-h3 {
+    margin: var(--space-2) 0 0;
+    font: var(--text-title-3);
+    scroll-margin-top: calc(var(--nv-topbar-height) + var(--space-4));
+  }
+
+  .nv-h4 {
+    margin: 0;
+    font: var(--text-headline);
+    font-weight: 600;
+    scroll-margin-top: calc(var(--nv-topbar-height) + var(--space-4));
+  }
+
+  .nv-p {
+    margin: 0;
+  }
+
+  .nv-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: 1.25em;
+  }
+
+  .nv-list > li > p {
+    margin: 0;
+  }
+
+  .nv-blockquote {
+    margin: 0;
+    padding-left: var(--space-4);
+    border-left: 3px solid var(--border-strong);
+    color: var(--text-secondary);
+    font: var(--text-body);
+    line-height: 1.75;
+  }
+
+  .nv-hr {
+    width: 100%;
+    margin: var(--space-2) 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .nv-link {
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .nv-link__external {
+    display: inline-block;
+    margin-left: 0.15em;
+    vertical-align: baseline;
+  }
+
+  .nv-code {
+    padding: 0.1em 0.4em;
+    border-radius: 6px;
+    background: var(--surface-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-code-scale);
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- 表格（GFM 表格与报表 JSON 表格共用） ---------- */
+  .nv-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .nv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font: var(--text-small);
+  }
+
+  .nv-table thead {
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-sunken);
+  }
+
+  .nv-table th {
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-secondary);
+    font: var(--text-small-medium);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .nv-table td {
+    padding: var(--space-2) var(--space-3);
+    vertical-align: top;
+  }
+
+  .nv-table tbody tr + tr {
+    border-top: 1px solid var(--border);
+  }
+
+  /* 表格里的行内代码（字段名、类型）不折断，表格整体横向滚动 */
+  .nv-table .nv-code {
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+
+  .nv-table td[data-numeric] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nv-sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .nv-sort-button__icon {
+    display: inline-flex;
+    color: var(--text-secondary);
+  }
+
+  /* ---------- 公式：CLI 用 KaTeX 预渲染成 MathML，浏览器原生排版。刻意不引 katex.css ---------- */
+  .x-math .katex {
+    font-size: 1.05em;
+  }
+
+  .x-math math {
+    font-family: math, 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', serif;
+  }
+
+  .x-math--block {
+    display: block;
+    margin: var(--space-1) 0;
+    overflow-x: auto;
+    text-align: center;
+  }
+
+  /* ---------- Mermaid：CLI 预渲染 SVG，颜色是 var(--…) 随主题 ---------- */
+  .x-mermaid {
+    overflow-x: auto;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .x-mermaid__svg {
+    display: block;
+  }
+
+  .x-mermaid svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+  }
+
+  .x-mermaid svg text {
+    font-family: var(--font-sans);
+  }
+
+  /* ---------- 图片 ---------- */
+  .x-img {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: var(--space-1) auto;
+  }
+
+  .x-img__img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+  }
+
+  .x-img__caption {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--text-secondary);
+    font: var(--text-caption);
+    text-align: center;
+  }
+
+  /* ---------- 图标（`:icon[…]` 与容器 icon= 覆盖） ----------
+     CLI 预渲染的 SVG 宽高是 1em、stroke currentColor，跟着所在文字的字号与颜色走 */
+  .x-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    vertical-align: -0.18em;
+  }
+
+  .x-icon > svg {
+    width: 1.15em;
+    height: 1.15em;
+  }
+
+  p > .x-icon,
+  li > .x-icon,
+  td > .x-icon,
+  th > .x-icon {
+    margin-inline: 0.1em;
+  }
+
+  .x-icon[data-tone='success'] {
+    color: var(--success-fg);
+  }
+
+  .x-icon[data-tone='danger'] {
+    color: var(--danger-fg);
+  }
+
+  .x-icon[data-tone='warning'] {
+    color: var(--warning-fg);
+  }
+
+  .x-icon[data-tone='info'] {
+    color: var(--info-fg);
+  }
+
+  .x-icon[data-tone='accent'] {
+    color: var(--accent-strong);
+  }
+
+  /* ---------- GFM 脚注（remark-gfm 内置，样式由此接管） ---------- */
+  section[data-footnotes] {
+    margin-top: var(--space-8);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font: var(--text-small);
+  }
+
+  section[data-footnotes] .footnotes-label {
+    margin-bottom: var(--space-2);
+    font: var(--text-label);
+    letter-spacing: var(--tracking-label);
+  }
+
+  section[data-footnotes] ol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: 1.25em;
+  }
+
+  section[data-footnotes] li > p {
+    display: inline;
+    margin: 0;
+  }
+
+  a[data-footnote-ref] {
+    padding: 0 0.15em;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  a[data-footnote-backref] {
+    margin-left: 0.25em;
+    text-decoration: none;
+  }
+
+  /* ---------- 错误页（boot 与渲染边界共用） ---------- */
+  .nv-error {
+    max-width: 42rem;
+    margin: var(--space-16) auto;
+    padding: 0 var(--page-gutter);
+  }
+
+  .nv-error__card {
+    padding: var(--space-6);
+    border: 1px solid var(--danger);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .nv-error__title {
+    margin: 0 0 var(--space-3);
+    font: var(--text-title-3);
+  }
+
+  .nv-error__detail {
+    margin: 0;
+    color: var(--text-secondary);
+    font: var(--text-code);
+    white-space: pre-wrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .nv-page {
+    padding-block: var(--space-6) var(--space-10);
+  }
+
+  .nv-page__title {
+    font: var(--text-title-1);
+  }
+}
+
+@media print {
+  .nv-print-hidden {
+    display: none !important;
+  }
+
+  table,
+  .x-mermaid,
+  .x-img {
+    break-inside: avoid;
+  }
+}

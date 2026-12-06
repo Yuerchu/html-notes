@@ -1,0 +1,3 @@
+/* dev / fat 模板入口 CSS：只有基础 CSS。组件样式由各组件 import 自己的 .css，
+   vite 按模块图带上；生产 chunk 路径由 CLI 按 entry 装配同一批文件。 */
+@import './index.base.css';

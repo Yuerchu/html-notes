@@ -1,0 +1,51 @@
+@layer components {
+  .nv-topbar {
+    position: sticky;
+    z-index: var(--z-sticky);
+    top: 0;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--background) 86%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .nv-topbar__inner {
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    height: var(--nv-topbar-height);
+    margin-inline: auto;
+    padding-inline: var(--page-gutter);
+  }
+
+  .nv-topbar__inner[data-width='prose'] {
+    max-width: calc(768px + 2 * var(--page-gutter));
+  }
+
+  .nv-topbar__inner[data-width='wide'] {
+    max-width: calc(896px + 2 * var(--page-gutter));
+  }
+
+  .nv-topbar__brand {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+  }
+
+  .nv-topbar__title {
+    overflow: hidden;
+    flex: 1;
+    min-width: 0;
+    font: var(--text-body-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nv-topbar__actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-1);
+  }
+}

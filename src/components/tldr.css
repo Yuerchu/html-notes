@@ -1,0 +1,56 @@
+@layer components {
+  .nv-tldr {
+    --ui-card-padding: var(--space-4);
+
+    gap: var(--space-2);
+  }
+
+  .nv-tldr .ui-card__heading {
+    font: var(--text-headline);
+    font-weight: 600;
+  }
+
+  .nv-tldr__title {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .nv-tldr__icon {
+    margin-top: 3px;
+  }
+
+  .nv-tldr[data-tone='success'] .nv-tldr__icon {
+    color: var(--success-fg);
+  }
+
+  .nv-tldr[data-tone='danger'] .nv-tldr__icon {
+    color: var(--danger-fg);
+  }
+
+  .nv-tldr[data-tone='warning'] .nv-tldr__icon {
+    color: var(--warning-fg);
+  }
+
+  .nv-tldr[data-tone='neutral'] .nv-tldr__icon {
+    color: var(--info-fg);
+  }
+
+  .nv-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .nv-cards[data-cols='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @media (max-width: 640px) {
+    .nv-cards,
+    .nv-cards[data-cols='3'] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

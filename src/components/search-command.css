@@ -1,0 +1,26 @@
+@layer components {
+  .nv-search__snippet {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nv-search__hit {
+    background: transparent;
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+
+  @media (max-width: 640px) {
+    .nv-search__label {
+      display: none;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .nv-search__kbd {
+      display: none;
+    }
+  }
+}

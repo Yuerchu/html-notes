@@ -1,0 +1,18 @@
+@layer components {
+  /* 正文最宽 768px 居中；目录放在右侧留白里，放不下（< 1280px）就不显示 */
+  .nv-toc {
+    display: none;
+  }
+
+  @media (min-width: 1280px) {
+    .nv-toc {
+      position: fixed;
+      top: calc(var(--nv-topbar-height) + var(--space-8));
+      left: calc(50% + 384px + var(--page-gutter) + var(--space-6));
+      display: block;
+      overflow-y: auto;
+      width: 220px;
+      max-height: calc(100vh - var(--nv-topbar-height) - var(--space-16));
+    }
+  }
+}

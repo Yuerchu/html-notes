@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewer-version" content="0.8.0" />
+    <title>须知</title>
+    <!-- 首帧前恢复主题选择，防闪烁。key 与 src/lib/use-safe-theme.ts 相同（ui-theme，
+         yuerchu-ui 的约定）；没有存储值时不写 data-theme，由 tokens.css 的媒体查询跟随系统。 -->
+    <script>
+      ;(function () {
+        try {
+          var t = localStorage.getItem('ui-theme')
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+        } catch (e) {}
+      })()
+    </script>
+    <!-- 样式表解析完成前的底色：yuerchu-ui tokens.css 的 --background（亮 white / 暗 neutral-950），
+         改动须同步。 -->
+    <style>
+      html {
+        background-color: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme='light']) {
+          background-color: #0a0a0a;
+        }
+      }
+      html[data-theme='dark'] {
+        background-color: #0a0a0a;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!--__PAYLOAD_START__-->
+    <script type="application/json" id="__PAYLOAD__">{"mode":"placeholder"}</script>
+    <!--__PAYLOAD_END__-->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

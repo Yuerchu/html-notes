@@ -1,0 +1,211 @@
+@layer components {
+  .nv-embed {
+    overflow: hidden;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .nv-embed__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    font: var(--text-small);
+  }
+
+  .nv-embed__title {
+    overflow: hidden;
+    flex: 1;
+    min-width: 0;
+    font: var(--text-small-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nv-embed__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+  }
+
+  /* 全屏：页内覆盖层铺满视口，iframe 吃掉标题栏以外的高度 */
+  .nv-embed[data-fullscreen] {
+    position: fixed;
+    z-index: var(--z-overlay);
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .nv-embed[data-fullscreen] .nv-embed__stage {
+    flex: 1;
+  }
+
+  .nv-embed__print {
+    display: none;
+  }
+
+  .nv-embed__note {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--text-secondary);
+    font: var(--text-caption);
+  }
+
+  .nv-embed__stage {
+    position: relative;
+  }
+
+  .nv-embed__stage .nv-embed__frame {
+    height: 100%;
+  }
+
+  .nv-embed__frame {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    border: 0;
+    background: transparent;
+  }
+
+  /* 带脚本的演示：盖在静态预览上的「运行」遮罩，读者确认后才执行 */
+  .nv-embed__consent {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    backdrop-filter: blur(2px);
+    text-align: center;
+  }
+
+  .nv-embed__consent-text {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    max-width: 420px;
+    margin: 0;
+    color: var(--text-secondary);
+    font: var(--text-small);
+  }
+
+  .nv-embed__consent-text svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  /* 外部链接确认框 / 网页被拦时的地址 */
+  .nv-link-dialog__url,
+  .nv-webpage__url {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-item);
+    background: var(--surface-muted);
+    font: var(--text-small);
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+
+  .nv-link-dialog__note {
+    margin: var(--space-2) 0 0;
+    color: var(--warning-fg);
+    font: var(--text-small);
+  }
+
+
+  /* ---------- 外部网页 ---------- */
+  .nv-webpage__icon {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+  }
+
+  .nv-webpage__host {
+    color: var(--text-secondary);
+    font: var(--text-caption);
+    font-family: var(--font-mono);
+  }
+
+
+  .nv-webpage__placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    min-height: 160px;
+    padding: var(--space-6);
+    background: var(--surface-sunken);
+    text-align: center;
+  }
+
+  .nv-webpage__hint {
+    margin: 0;
+    font: var(--text-body);
+  }
+
+  .nv-webpage__fine {
+    margin: 0;
+    color: var(--text-secondary);
+    font: var(--text-caption);
+  }
+
+  .nv-webpage__print {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .nv-webpage__host {
+      display: none;
+    }
+  }
+
+  @media print {
+    .nv-embed {
+      break-inside: avoid;
+    }
+
+    /* 交互内容印在纸上没用：iframe 不打印，换成一张说明卡 */
+    .nv-embed:not(.nv-webpage) .nv-embed__stage {
+      display: none;
+    }
+
+    .nv-embed__print {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-3);
+      font: var(--text-small);
+    }
+
+    .nv-embed__print-note {
+      color: var(--text-secondary);
+    }
+
+    .nv-webpage iframe {
+      display: none;
+    }
+
+    .nv-webpage__print {
+      display: block;
+      padding: var(--space-3);
+      font: var(--text-small);
+      overflow-wrap: anywhere;
+    }
+  }
+}
