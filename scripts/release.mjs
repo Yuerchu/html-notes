@@ -12,11 +12,13 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'))
 const version = pkg.version
 
-// 0. 沙箱兼容门禁：产物会被 IM 文件预览装进 sandbox（无 allow-same-origin）iframe，
-//    该环境下访问 window.localStorage 属性本身即抛 SecurityError（2026-08-27 Lark 事故：
-//    HeroUI useTheme 在 useState 初始化器裸读 localStorage，整页炸进错误边界）。
-//    约束：src 内禁止 import 上游 useTheme（用 @/lib/use-safe-theme），localStorage
-//    只允许出现在下列白名单文件（其中每处访问都必须包 try/catch，靠 review 把关）。
+// 0. 沙箱与 CSP 兼容门禁：产物会被 IM 文件预览装进 sandbox（无 allow-same-origin）iframe
+//    与禁止 'unsafe-eval' 的严格 CSP WebView（2026-08-27 Lark 桌面端 localStorage 事故；
+//    2026-12-07 Lark 移动端 new Function 被 CSP 拦截导致 :::form 所有字段误报 JS 保留字）。
+//    约束：
+//    - src 内禁止 import 上游 useTheme（用 @/lib/use-safe-theme）；
+//    - localStorage 只允许出现在下列白名单文件（每处访问须 try/catch）；
+//    - src 内禁止任何动态代码求值（new Function / Function() / eval()）。
 const STORAGE_ALLOWED = new Set(['src/lib/use-safe-theme.ts', 'src/components/checklist.tsx', 'src/lib/host.ts'])
 function* walkSrc(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -25,17 +27,28 @@ function* walkSrc(dir) {
     else if (/\.(ts|tsx)$/.test(e.name)) yield p
   }
 }
+/** 剥离注释与字符串字面量，避免文案/正则常量里的 eval/Function 误报 */
+function stripCommentsAndStrings(code) {
+  return code.replace(
+    /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g,
+    ' ',
+  )
+}
 {
   const violations = []
   for (const file of walkSrc(path.join(rootDir, 'src'))) {
     const rel = path.relative(rootDir, file).replaceAll('\\', '/')
     const code = fs.readFileSync(file, 'utf8')
+    const stripped = stripCommentsAndStrings(code)
     if (/\buseTheme\b/.test(code) && rel !== 'src/lib/use-safe-theme.ts') {
       violations.push(`${rel}: 引用了上游 useTheme——沙箱 iframe 下裸 localStorage 会炸，改用 @/lib/use-safe-theme`)
     }
     // 只匹配代码形态的属性访问（localStorage. / localStorage[），注释里提及不算
-    if (/localStorage\s*[.[]/.test(code) && !STORAGE_ALLOWED.has(rel)) {
+    if (/localStorage\s*[.[]/.test(stripped) && !STORAGE_ALLOWED.has(rel)) {
       violations.push(`${rel}: 出现 localStorage 访问——沙箱兼容访问只允许在 ${[...STORAGE_ALLOWED].join(', ')}（须 try/catch）`)
+    }
+    if (/\bnew\s+Function\s*\(|(?<![\w.$])(?:Function|eval)\s*\(/.test(stripped)) {
+      violations.push(`${rel}: 出现 eval / Function 动态求值——Lark 移动端等禁用 unsafe-eval 的 CSP WebView 会直接抛 EvalError`)
     }
   }
   if (violations.length > 0) {
@@ -43,6 +56,8 @@ function* walkSrc(dir) {
     process.exit(1)
   }
 }
+console.log('[release] 表单表达式与 CSP 无 eval 回归测试…')
+execSync('node scripts/test-form-expr.mjs', { cwd: rootDir, stdio: 'inherit' })
 
 // 1. 过渡期 fat 模板（先建——vite build 会清空 dist/，必须在 chunk 库之前跑；
 //    S5 对照回归全绿后删除本步与 --template）
@@ -65,7 +80,7 @@ buildCli('dist/cli.mjs')
 const dest = process.env.HTML_NOTES_DIST_DIR ?? path.join(os.homedir(), '.claude', 'tools', 'html-notes')
 fs.rmSync(path.join(dest, 'chunks'), { recursive: true, force: true })
 fs.rmSync(path.join(dest, 'css'), { recursive: true, force: true })
-for (const d of ['chunks', 'css', 'assets', 'templates']) {
+for (const d of ['chunks', 'css', 'templates']) {
   fs.mkdirSync(path.join(dest, d), { recursive: true })
 }
 const libDir = path.join(rootDir, 'dist', 'lib')
@@ -75,7 +90,6 @@ for (const f of fs.readdirSync(path.join(libDir, 'chunks'))) {
 for (const f of fs.readdirSync(path.join(libDir, 'css'))) {
   fs.copyFileSync(path.join(libDir, 'css', f), path.join(dest, 'css', f))
 }
-fs.copyFileSync(path.join(libDir, 'assets', 'icons.json'), path.join(dest, 'assets', 'icons.json'))
 fs.copyFileSync(path.join(libDir, 'manifest.json'), path.join(dest, 'manifest.json'))
 fs.copyFileSync(path.join(libDir, 'shell.html'), path.join(dest, 'shell.html'))
 fs.copyFileSync(path.join(rootDir, 'dist', 'index.html'), path.join(dest, 'templates', 'viewer.html'))

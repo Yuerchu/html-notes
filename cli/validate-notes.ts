@@ -4,7 +4,9 @@ import remarkMath from 'remark-math'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import YAML from 'yaml'
+import { mapForm } from '@/form/map-form'
 import { PLAIN, resolveLanguage } from '@/highlight/languages'
+import { registerDirectiveMapper } from '@/lib/registry'
 import {
   DOC_KINDS,
   emptyPrerender,
@@ -14,7 +16,15 @@ import {
   type NotesFrontmatter,
   type Prerender,
 } from '@/runtime/directives'
+import { mapEmbed, mapWebpage } from '@/runtime/map-embed'
 import { collectDirectiveErrors, type PrerenderRenderers } from '@/runtime/mapper'
+
+// CLI 不 import React entry（dir-form / dir-embed），在此向共享 mapper 注册校验钩子
+registerDirectiveMapper('form', (node, ctx) => mapForm(node, ctx.errors, ctx.warnings))
+registerDirectiveMapper('embed', (node, ctx) =>
+  mapEmbed(node, node.type === 'leafDirective' ? ctx.mdText(node) : undefined, ctx.opts, ctx.errors, ctx.warnings),
+)
+registerDirectiveMapper('webpage', (node, ctx) => mapWebpage(node, ctx.mdText(node), ctx.errors, ctx.warnings))
 
 /**
  * notes 模式的生成前门禁（CLI 侧第一道，浏览器 runtime 是兜底）。
@@ -28,6 +38,8 @@ export interface MdFeatures {
   directives: Set<string>
   hasTable: boolean
   hasCode: boolean
+  /** 有图片节点 → entry dir-image（按需装配 ImageViewer 灯箱） */
+  hasImage: boolean
   /** 已 resolveLanguage 归一的 grammar id 集合 */
   languages: Set<string>
   /** :::form 实际用到的字段 kind 集合（mapForm 校验通过后写入 hProperties.kinds） */
@@ -189,6 +201,7 @@ export function emptyFeatures(): MdFeatures {
     directives: new Set(),
     hasTable: false,
     hasCode: false,
+    hasImage: false,
     languages: new Set(),
     formKinds: new Set(),
     hasMath: false,
@@ -295,6 +308,7 @@ export function analyzeMarkdown(
       features.directives.add((n as MdNode & { name: string }).name)
     }
     if (n.type === 'table') features.hasTable = true
+    if (n.type === 'image') features.hasImage = true
     if (n.type === 'heading' && (n.depth ?? 0) <= 2) features.h2Count += 1
     if (n.type === 'inlineMath' || n.type === 'math') features.hasMath = true
     if (n.type === 'mermaid') features.hasMermaid = true
@@ -319,7 +333,7 @@ export function analyzeMarkdown(
         `${at}发现字面 「:::」 残留——容器未正确闭合或冒号层级错误（嵌套时外层容器的冒号数必须多于内层，如 ::::tabs 内嵌 :::tab）`,
       )
     }
-    if (n.type === 'code') {
+    if (n.type === 'code' || n.type === 'codeBlock') {
       features.hasCode = true
       const resolved = resolveLanguage(n.lang ?? null)
       if (resolved !== PLAIN) features.languages.add(resolved)

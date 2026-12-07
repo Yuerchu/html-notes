@@ -3,7 +3,6 @@ import { createElement, type ComponentType, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkDirective from 'remark-directive'
 import remarkGfm from 'remark-gfm'
-import { XImage } from '@/components/image'
 import { registeredComponents, registeredRemarkPlugins } from '@/lib/registry'
 import { directiveMapper } from './mapper'
 import { usePrerender } from './prerender-context'
@@ -50,7 +49,6 @@ const BASE_COMPONENTS = {
       </a>
     )
   },
-  img: XImage,
   code: dom('code', 'nv-code'),
   table: ({ node: _node, children, ...rest }: { node?: unknown; children?: ReactNode }) => (
     <div className="nv-table-wrap">

@@ -1,22 +1,24 @@
 import type { ComponentType } from 'react'
-import type { LanguageRegistration } from 'shiki/core'
 import type { Pluggable } from 'unified'
 
 /**
  * 运行时注册表——按需装配的分发核心。
  * entry chunk 以模块副作用调用 register*；消费侧（markdown 管线 / report 页框架 /
- * shiki 装配 / boot 模式分发）只从这里取。取不到 = CLI 装配漏了 chunk = fail-loud
+ * boot 模式分发）只从这里取。取不到 = CLI 装配漏了 chunk = fail-loud
  * （绝不静默缺组件）。
  *
  * dev / fat 模板路径由 src/lib/register-all.ts 全量注册，行为与拆分前等同。
  */
 
+// biome-ignore lint/suspicious/noExplicitAny: registry decouples mapper from feature-specific node shapes
+export type DirectiveMapperHook = (node: any, ctx: any) => void
+
 const components = new Map<string, ComponentType<never>>()
 const sections = new Map<string, ComponentType<never>>()
-const grammars = new Map<string, LanguageRegistration[]>()
 const modes = new Map<string, ComponentType<never>>()
 const formControls = new Map<string, ComponentType<never>>()
 const remarkPlugins = new Map<string, Pluggable>()
+const directiveMappers = new Map<string, DirectiveMapperHook>()
 const widgets = new Map<string, ComponentType>()
 
 export function registerComponent(hName: string, comp: ComponentType<never>): void {
@@ -40,14 +42,6 @@ export function getSection(kind: string): ComponentType<never> {
   const s = sections.get(kind)
   if (!s) throw new Error(`报表 section「${kind}」的渲染组件未装配——请联系发送者重新生成`)
   return s
-}
-
-export function registerGrammar(id: string, grammar: LanguageRegistration[]): void {
-  grammars.set(id, grammar)
-}
-
-export function registeredGrammars(): LanguageRegistration[] {
-  return [...grammars.values()].flat()
 }
 
 export function registerMode(mode: string, root: ComponentType<never>): void {
@@ -84,6 +78,18 @@ export function registerRemarkPlugin(name: string, plugin: Pluggable): void {
 
 export function registeredRemarkPlugins(): Pluggable[] {
   return [...remarkPlugins.values()]
+}
+
+/**
+ * 重量级 directive 的 mapper 钩子（如 form / embed / webpage）：由对应 entry 注册，
+ * CLI 在 validate-notes.ts 注册，避免无该 directive 的文档经 mapper 静态背上解析器。
+ */
+export function registerDirectiveMapper(name: string, hook: DirectiveMapperHook): void {
+  directiveMappers.set(name, hook)
+}
+
+export function getDirectiveMapper(name: string): DirectiveMapperHook | undefined {
+  return directiveMappers.get(name)
 }
 
 export type WidgetSlot = 'toc'

@@ -1,13 +1,13 @@
+import { compileAstExpr, JS_RESERVED_WORDS } from './expr-eval'
+
 /**
  * 受限单一 JS 表达式层（v1 契约）——CLI 校验与浏览器求值的单一真相源。
  *
- * 信任契约（显式声明，非安全沙箱）：字符白名单 + 关键字黑名单不是沙箱——
- * `'con'+'structor'` 拼接即可绕过黑名单，本模块不试图防御恶意表达式。
- * 威胁模型：表达式作者 = 文档作者 = 运行 CLI 的本人，与装配进 HTML 的全部
- * chunk JS 同一信任级（单文件产物本就是作者签发的任意 JS）。校验目标是
- * **事故**——typo、枚举映射缺档位、误用 API——不是攻击者。
- * 禁止把第三方/不可信来源提供的表达式贴进文档（见 html-notes skill 文档）；
- * 若未来出现不可信源场景，须换受限解释器，不得在本模块上加补丁。
+ * 实现采用纯 AST 解析与求值（`./expr-eval`，零 `eval` / `new Function`），确保在
+ * Lark 移动端预览等禁止 `'unsafe-eval'` 的严格 CSP 沙箱里与桌面端表现一致。
+ *
+ * 校验目标是**事故**——typo、枚举映射缺档位、误用 API——同时通过白名单全局与
+ * 禁用原型链属性（constructor/prototype/__proto__）避免意外越界。
  */
 
 /**
@@ -54,10 +54,7 @@ export function fieldNameError(name: string): string | null {
   if (NAME_BLOCKLIST.has(name)) {
     return `「${name}」与禁止关键词或内建全局冲突，换一个名字`
   }
-  try {
-    // 引擎裁决 JS 保留字（let/class/enum 等），不维护第二份保留字名单
-    new Function(name, '"use strict";')
-  } catch {
+  if (JS_RESERVED_WORDS.has(name)) {
     return `「${name}」是 JS 保留字，不能作为字段名`
   }
   return null
@@ -65,9 +62,9 @@ export function fieldNameError(name: string): string | null {
 
 export type CompiledExpr = (...values: unknown[]) => unknown
 
-/** 编译为求值函数（strict + 仅注入声明字段 → 未声明变量 ReferenceError）。语法错抛 SyntaxError。 */
+/** 编译为求值函数（零 eval/new Function；仅注入声明字段与安全内建全局 → 未声明变量 ReferenceError）。语法错抛 SyntaxError。 */
 export function compileExpr(names: readonly string[], expr: string): CompiledExpr {
-  return new Function(...names, `"use strict"; return (${expr})`) as CompiledExpr
+  return compileAstExpr(names, expr)
 }
 
 export type EvalOutcome =

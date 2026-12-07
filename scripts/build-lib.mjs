@@ -1,4 +1,4 @@
-// chunk 库构建：rollup(system 格式) + 组件 css 收集 + base.css(esbuild) + icons.json + manifest + shell.html。
+// chunk 库构建：rollup(system 格式) + 组件 css 收集 + base.css(esbuild) + manifest + shell.html。
 // 产物 dist/lib/，由 release.mjs 拷入输出目录（默认 ~/.claude/tools/html-notes/）。
 import commonjs from '@rollup/plugin-commonjs'
 import nodeResolve from '@rollup/plugin-node-resolve'
@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url'
 import { build, transform } from 'esbuild'
 import { rollup } from 'rollup'
 import esbuild from 'rollup-plugin-esbuild'
-import { buildIconData } from './gen-icons.mjs'
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const libDir = path.join(rootDir, 'dist', 'lib')
@@ -20,16 +19,12 @@ const version = pkg.version
 fs.rmSync(libDir, { recursive: true, force: true })
 fs.mkdirSync(path.join(libDir, 'chunks'), { recursive: true })
 fs.mkdirSync(path.join(libDir, 'css'), { recursive: true })
-fs.mkdirSync(path.join(libDir, 'assets'), { recursive: true })
 
 /* ---------- 1. entry 收集 ---------- */
 const entriesDir = path.join(rootDir, 'src', 'lib', 'entries')
 const input = {}
 for (const f of fs.readdirSync(entriesDir)) {
   if (f.endsWith('.ts')) input[f.replace(/\.ts$/, '')] = path.join(entriesDir, f)
-}
-for (const f of fs.readdirSync(path.join(entriesDir, 'grammar'))) {
-  if (f.endsWith('.ts')) input[`grammar-${f.replace(/\.ts$/, '')}`] = path.join(entriesDir, 'grammar', f)
 }
 console.log(`[build-lib] ${Object.keys(input).length} 个 entry`)
 
@@ -166,25 +161,35 @@ for (const c of chunks) {
     }
   }
   css.forEach((n) => cssUsed.add(n))
-  // entry 名还原：grammar-python → grammar/python（与推导器口径一致；form-* 是真实文件名不还原）
-  const name = c.name.startsWith('grammar-') ? `grammar/${c.name.slice('grammar-'.length)}` : c.name
-  entries[name] = { chunks: files, css }
+  entries[c.name] = { chunks: files, css }
 }
 
 /* ---------- 3b. 结构断言：摇树失效 / 依赖泄漏即构建失败 ---------- */
 {
-  // katex / beautiful-mermaid(elkjs) 只允许在 CLI bundle 里；remark-math 的 barrel 经
-  // sideEffects:false 摇掉 mathHtml——应用 entry 闭包内出现这些字样 = 摇树失效，浏览器白背 MB 级代码。
+  // katex / beautiful-mermaid(elkjs) / shiki(+oniguruma/textmate) 只允许在 CLI bundle 里；
+  // 应用 entry 闭包内出现这些字样 = 预渲染依赖泄漏，浏览器白背 MB 级代码。
   for (const c of chunks) {
-    if (/katex|elkjs|beautiful-mermaid/.test(c.code)) {
-      throw new Error(`[build-lib] chunk ${c.fileName} 含 katex/elkjs/beautiful-mermaid——预渲染依赖泄漏进应用闭包`)
+    if (/katex|elkjs|beautiful-mermaid|vscode-textmate|oniguruma-to-es|oniguruma-parser|createHighlighterCore/.test(c.code)) {
+      throw new Error(`[build-lib] chunk ${c.fileName} 含预渲染引擎（katex/elkjs/mermaid/shiki）——预渲染依赖泄漏进应用闭包`)
+    }
+  }
+  // 浏览器 chunk 禁止动态代码求值（new Function / eval()）：防第三方依赖引入在严格 CSP（如 Lark 移动端）下炸掉的 eval
+  for (const c of chunks) {
+    if (/\bnew\s+Function\s*\(|(?<![\w.$])eval\s*\(/.test(c.code)) {
+      throw new Error(
+        `[build-lib] chunk ${c.fileName} 含 new Function / eval()——在禁止 unsafe-eval 的 CSP 环境（如 Lark 移动端）会报错`,
+      )
     }
   }
   for (const c of chunks) {
     for (const moduleId of Object.keys(c.modules ?? {})) {
-      // 1000 个图标的数据表（337KB）只属于 CLI：浏览器侧只拿 CLI 预渲染好的单个 SVG。
-      if (moduleId.includes('keyline.generated')) {
-        throw new Error(`[build-lib] chunk ${c.fileName} 引入了 keyline.generated（图标全表）——只有 cli/ 能 import`)
+      // 1000 个 keyline 图标表（337KB）与 material 文件图标全表（18KB）只属于 CLI：浏览器侧只拿 CLI 预渲染好的单个图标。
+      if (moduleId.includes('keyline.generated') || moduleId.includes('icons.generated')) {
+        throw new Error(`[build-lib] chunk ${c.fileName} 引入了图标全表（${moduleId}）——只有 cli/ 能 import`)
+      }
+      // Shiki 引擎与语言 grammar 只属于 CLI 预渲染
+      if (/[\\/](?:@shikijs|shiki)[\\/]|[\\/]src[\\/]highlight[\\/](?:shiki|file-icon)\.ts$/.test(moduleId)) {
+        throw new Error(`[build-lib] chunk ${c.fileName} 引入了 Shiki/文件图标预渲染模块（${moduleId}）——只有 cli/ 能 import`)
       }
       // 字体例外：产物不内嵌字体文件（yuerchu-ui 的 lib/fonts 只给它自己的应用用）
       if (/[\\/]lib[\\/]fonts\.ts$|@fontsource/.test(moduleId)) {
@@ -197,6 +202,16 @@ for (const c of chunks) {
       )
     }
   }
+  // notes-base 泄漏门禁：form / embed / image-viewer 必须经各自按需 entry 装配，不得静态进入基础底盘
+  for (const f of entries['notes-base'].chunks) {
+    for (const moduleId of Object.keys(byFileName.get(f)?.modules ?? {})) {
+      if (/[\\/]src[\\/]form[\\/]|[\\/]src[\\/]runtime[\\/]map-embed\.ts$|[\\/]image-viewer[\\/]/.test(moduleId)) {
+        throw new Error(
+          `[build-lib] notes-base 闭包泄漏了按需模块（${moduleId}）——应经 dir-form / dir-embed / dir-image 按需装配`,
+        )
+      }
+    }
+  }
   // 顶栏（搜索 + 主题切换）随壳进 notes-base / report-base：两者 css 必须带上命令面板
   for (const base of ['notes-base', 'report-base']) {
     if (!entries[base].css.includes('ui-command-palette.css')) {
@@ -207,7 +222,7 @@ for (const c of chunks) {
     Math.round(entries[name].chunks.reduce((s, f) => s + (byFileName.get(f)?.code.length ?? 0), 0) / 1024)
   console.log(
     `[build-lib] 闭包: notes-base ${kb('notes-base')}KB · report-base ${kb('report-base')}KB · ` +
-      `page-toc ${kb('page-toc')}KB · dir-math ${kb('dir-math')}KB · dir-mermaid ${kb('dir-mermaid')}KB`,
+      `code-block ${kb('code-block')}KB · page-toc ${kb('page-toc')}KB · dir-math ${kb('dir-math')}KB · dir-mermaid ${kb('dir-mermaid')}KB`,
   )
 }
 for (const name of cssUsed) {
@@ -229,10 +244,7 @@ await build({
   logLevel: 'warning',
 })
 
-/* ---------- 5. icons.json ---------- */
-fs.writeFileSync(path.join(libDir, 'assets', 'icons.json'), JSON.stringify(buildIconData()))
-
-/* ---------- 6. shell.html ---------- */
+/* ---------- 5. shell.html ---------- */
 const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8')
 // 主题防闪烁 IIFE 与底色 style 从 index.html 提取——单一真相源，不手抄第二份
 const iife = indexHtml.match(/<script>\s*;?\(function \(\) \{[\s\S]*?<\/script>/)?.[0]
@@ -261,7 +273,6 @@ const shell = `<!doctype html>
     <!--__PAYLOAD_START__-->
     <script type="application/json" id="__PAYLOAD__">{"mode":"placeholder"}</script>
     <!--__PAYLOAD_END__-->
-    <!--__ICONS__-->
     <script>${loaderJs}</script>
     <script>${namedRegisterJs}</script>
     <script>
@@ -309,7 +320,7 @@ for (const c of chunks) {
 }
 const manifest = {
   version,
-  viewer_schema: 5,
+  viewer_schema: 6,
   loader: 'system',
   entries,
   chunks: chunkMeta,

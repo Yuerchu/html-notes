@@ -57,31 +57,44 @@ export function finalizeHtml(input: FinalizeInput): string {
   const insertAt = charset.index + charset[0].length
   html = html.slice(0, insertAt) + sourceBlock + html.slice(insertAt)
 
-  // ③ 静态 title / description
+  // ③ 静态 title / description / source-lines 占位（同行替换，算完行号后按位置回填，不改变任何行号）
   if (!TITLE_RE.test(html)) throw new FinalizeError('模板缺少 <title>——文件损坏')
   const description = escapeHtml(input.description.replace(/\s+/g, ' ').trim())
+  const SOURCE_LINES_MARKER = '<meta name="source-lines" content="__SOURCE_LINES__" />'
   html = html.replace(
     TITLE_RE,
-    () => `<title>${escapeHtml(input.title)}</title>\n    <meta name="description" content="${description}" />`,
+    () =>
+      `<title>${escapeHtml(input.title)}</title>\n` +
+      `    <meta name="description" content="${description}" />\n` +
+      `    ${SOURCE_LINES_MARKER}`,
   )
 
   // ① 索引行：先算 aiSummary + html 里的行号，再整体前置一行（全部 +1）
-  const body = input.aiSummary + html
+  const bodyRaw = input.aiSummary + html
   const summaryLines = (input.aiSummary.match(/\n/g) ?? []).length
-  const sourceIdx = body.indexOf('id="__SOURCE__">')
-  const c = lineAt(body, sourceIdx) + 1
+  const sourceIdx = bodyRaw.indexOf('id="__SOURCE__">')
+  const c = lineAt(bodyRaw, sourceIdx) + 1
   const d = c + escaped.split('\n').length - 1
+  const sourceStart = c + 1
+  const sourceEnd = d + 1
+  // 用 lastIndexOf 回填：__SOURCE__ 位于 <title> 之前，即使正文里字面出现该标记也不会误替换正文
+  const markerIdx = bodyRaw.lastIndexOf(SOURCE_LINES_MARKER)
+  if (markerIdx === -1) throw new FinalizeError('内部错误: source-lines 占位缺失')
+  const body =
+    bodyRaw.slice(0, markerIdx) +
+    `<meta name="source-lines" content="${sourceStart}-${sourceEnd}" />` +
+    bodyRaw.slice(markerIdx + SOURCE_LINES_MARKER.length)
   const a = 2
   const b = summaryLines + 1
   const indexLine =
     `<!-- html-notes ${input.version} | AI-READABLE SUMMARY: lines ${a}-${b} | ` +
-    `SOURCE (${input.source.mime === 'text/markdown' ? 'markdown' : 'json'}, lossless via extract): lines ${c + 1}-${d + 1}, ` +
+    `SOURCE (${input.source.mime === 'text/markdown' ? 'markdown' : 'json'}, lossless via extract): lines ${sourceStart}-${sourceEnd}, ` +
     `inside <script type="${input.source.mime}" id="__SOURCE__">; only two escapes applied: ` +
     `"</script" is written as "<\\/script", "<!" + "--" is written as "<\\!--" | ` +
     (input.embedFiles !== undefined && input.embedFiles > 0
       ? `${input.embedFiles} embedded page file(s) are NOT in the SOURCE lines: extract writes them back next to the restored markdown | `
       : '') +
-    `everything after line ${d + 1} is viewer runtime code, skip it | ` +
+    `everything after line ${sourceEnd} is viewer runtime code, skip it | ` +
     `restore: node cli.mjs extract --in <this>.html --out <out>.${input.source.mime === 'text/markdown' ? 'md' : 'json'} -->`
   return `${indexLine}\n${body}`
 }

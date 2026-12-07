@@ -18,7 +18,7 @@ export function entriesForMd(f: MdFeatures): Set<string> {
   }
   if (f.hasTable) entries.add('dir-table')
   if (f.hasCode) entries.add('code-block')
-  for (const lang of f.languages) entries.add(`grammar/${lang}`)
+  if (f.hasImage) entries.add('dir-image')
   // 一 directive 多 entry：dir-form 由 DIRECTIVE_ENTRY 提供，控件按实际 kind 选件
   for (const kind of f.formKinds) entries.add(FORM_KIND_ENTRY[kind as FieldKind])
   if (f.hasMath) entries.add('dir-math')
@@ -38,8 +38,6 @@ export interface ReportDerivation {
   /** 嵌入 markdown 的校验结果（报表 JSON 自身的校验在 validateReport） */
   errors: string[]
   warnings: string[]
-  /** 任一嵌入 markdown 含 code fence → 需要图标数据块 */
-  needsIcons: boolean
 }
 
 export interface DeriveOptions {
@@ -65,7 +63,6 @@ function walkSections(
       acc.errors.push(...analyzed.errors.map((e) => `${pathPrefix}[${i}](markdown): ${e}`))
       acc.warnings.push(...analyzed.warnings.map((w) => `${pathPrefix}[${i}](markdown): ${w}`))
       for (const e of entriesForMd(analyzed.features)) acc.entries.add(e)
-      if (analyzed.features.hasCode) acc.needsIcons = true
     }
   }
 }
@@ -76,7 +73,6 @@ export function deriveReport(data: ReportData, opts: DeriveOptions): ReportDeriv
     entries: new Set(['report-base']),
     errors: [],
     warnings: [],
-    needsIcons: false,
   }
   walkSections(data.sections, acc, 'sections', opts)
   return acc
