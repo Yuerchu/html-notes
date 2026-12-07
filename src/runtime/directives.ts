@@ -170,13 +170,21 @@ export function storageScope(fm: Pick<NotesFrontmatter, 'kind' | 'type' | 'topic
  * v3（0.5.0）：prerender 增 icons 表（`:icon[…]` 与容器 icon= 覆盖）
  * v4（0.6.0）：frontmatter 增 kind，type 只表示须知领域（可缺省）
  * v5（0.7.0）：prerender 增 embeds 表（`::embed{src=…}` 引用的 demo 原文）
+ * v6（0.9.0）：prerender 增 code / codeIcons 表（Shiki 代码高亮与文件图标迁至 CLI 预渲染）
  */
-export const VIEWER_SCHEMA = 5
+export const VIEWER_SCHEMA = 6
 
 /**
- * CLI 预渲染表：浏览器零 JS，只查表注入。math/mermaid 的 key 由
+ * CLI 预渲染表：浏览器零 JS，只查表注入。math/mermaid/code 的 key 由
  * src/runtime/prerender.ts 的 contentKey() 生成；assets 以 markdown 内原样 url 为 key。
  */
+export interface PrerenderCode {
+  /** Shiki 产出的 <pre class="shiki">… HTML（双主题 CSS 变量） */
+  html: string
+  /** 对应 prerender.codeIcons 的键；缺省时无图标 */
+  icon?: string
+}
+
 export interface Prerender {
   /** contentKey → KaTeX mathml 输出（<span class="katex"><math …>） */
   math: Record<string, string>
@@ -191,6 +199,10 @@ export interface Prerender {
    * extract 据此把 demo 写回原路径（按 sha256 自校验）
    */
   embeds: Record<string, EmbedFile>
+  /** codePrerenderKey → 预渲染的高亮 HTML 与文件图标 ID */
+  code: Record<string, PrerenderCode>
+  /** material-icon-theme icon ID → data:image/svg+xml;base64,…（同文档去重） */
+  codeIcons: Record<string, string>
 }
 
 export interface EmbedFile {
@@ -199,7 +211,15 @@ export interface EmbedFile {
   sha256: string
 }
 
-export const emptyPrerender = (): Prerender => ({ math: {}, mermaid: {}, assets: {}, icons: {}, embeds: {} })
+export const emptyPrerender = (): Prerender => ({
+  math: {},
+  mermaid: {},
+  assets: {},
+  icons: {},
+  embeds: {},
+  code: {},
+  codeIcons: {},
+})
 
 export type Payload =
   | { mode: 'placeholder' }

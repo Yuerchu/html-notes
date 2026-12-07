@@ -41,7 +41,7 @@ export function PageShell({
       <TopBar
         brand={label !== null ? <Badge tone="accent">{label}</Badge> : undefined}
         title={frontmatter.title}
-        extra={<AskAi title={frontmatter.title} markdown={markdown} />}
+        extra={<AskAi title={frontmatter.title} summary={frontmatter.summary} markdown={markdown} />}
         contentWidth="prose"
       />
       <div className="nv-page" data-width="prose">

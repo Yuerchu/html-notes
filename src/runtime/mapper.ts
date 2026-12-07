@@ -1,8 +1,14 @@
-import { mapForm } from '@/form/map-form'
-import { mapEmbed, mapWebpage } from './map-embed'
-import { hasComponent, hasFormControl } from '@/lib/registry'
+import { PLAIN, resolveLanguage } from '@/highlight/languages'
+import { getDirectiveMapper, hasComponent, hasFormControl } from '@/lib/registry'
 import { DIRECTIVES, emptyPrerender, getDirective, type DirectiveKind, type EmbedFile, type Prerender } from './directives'
-import { contentKey, MERMAID_KINDS, mermaidKind, ASSET_WARN_BYTES } from './prerender'
+import {
+  ASSET_WARN_BYTES,
+  codePrerenderKey,
+  contentKey,
+  MERMAID_KINDS,
+  mermaidKind,
+  parseCodeTitle,
+} from './prerender'
 import { createSlugger, mdText } from './slug'
 
 /**
@@ -25,6 +31,7 @@ interface Node {
   type: string
   value?: string
   lang?: string | null
+  meta?: string | null
   url?: string
   position?: Position
   data?: { hName?: string; hProperties?: Record<string, unknown>; hChildren?: unknown[] }
@@ -48,6 +55,13 @@ export interface PrerenderRenderers {
   icon(name: string): string
   /** `::embed{src=…}` 的 demo 文件（相对 md 目录），读成 UTF-8 原文 + 字节数 + sha256 */
   embedFile(src: string): EmbedFile
+  /** 代码块（Shiki 双主题高亮 + material 文件图标） */
+  code(
+    code: string,
+    language: string,
+    meta: string | undefined,
+    title: string | undefined,
+  ): { html: string; icon?: { id: string; dataUri: string } }
 }
 
 export interface MapperOptions {
@@ -168,11 +182,8 @@ function mapNode(node: DirectiveNode, directiveAncestors: string[], ctx: Ctx): v
     const hasTable = node.children?.some((c) => c.type === 'table')
     if (!hasTable) fail(errors, node, ':::table 内没有 GFM 表格')
   }
-  if (node.name === 'form') mapForm(node, errors, warnings)
-  if (node.name === 'embed') {
-    mapEmbed(node, node.type === 'leafDirective' ? mdText(node) : undefined, ctx.opts, errors, warnings)
-  }
-  if (node.name === 'webpage') mapWebpage(node, mdText(node), errors, warnings)
+  const hook = getDirectiveMapper(node.name)
+  if (hook) hook(node, { errors, warnings, opts: ctx.opts, mdText })
   if (node.name === 'icon') mapIcon(node, ctx)
   else if (typeof attrs['icon'] === 'string' && attrs['icon'] !== '') {
     // 容器的 icon= 覆盖内置默认图标；组件优先用它，缺省才用自带的那一个。
@@ -277,6 +288,45 @@ function mapMermaid(node: Node, ctx: Ctx): void {
   node.data = { hName: 'x-mermaid', hProperties: { svg, source: text }, hChildren: [] }
 }
 
+function mapCode(node: Node, ctx: Ctx): void {
+  const code = node.value ?? ''
+  const language = resolveLanguage(node.lang ?? null)
+  const meta = node.meta ?? undefined
+  const title = parseCodeTitle(meta)
+  const key = codePrerenderKey(language, meta, code)
+  let entry = ctx.opts.prerender.code[key]
+  if (entry === undefined) {
+    if (!ctx.opts.render) {
+      fail(ctx.errors, node, '代码块未预渲染，请联系发送者用配套 CLI 重新生成')
+      return
+    }
+    try {
+      const rendered = ctx.opts.render.code(code, language, meta, title)
+      if (rendered.icon) {
+        ctx.opts.prerender.codeIcons[rendered.icon.id] = rendered.icon.dataUri
+      }
+      entry = { html: rendered.html, ...(rendered.icon ? { icon: rendered.icon.id } : {}) }
+    } catch (e) {
+      fail(ctx.errors, node, `代码块高亮失败: ${errorText(e)}`)
+      return
+    }
+    ctx.opts.prerender.code[key] = entry
+  }
+  const iconUri = entry.icon !== undefined ? ctx.opts.prerender.codeIcons[entry.icon] : undefined
+  // 脱离 code 类型：避免 mdast-util-to-hast 的 code handler 覆盖成 <pre><code>
+  node.type = 'codeBlock'
+  node.data = {
+    hName: 'x-code',
+    hProperties: {
+      code,
+      html: entry.html,
+      title: title ?? (language === PLAIN ? 'text' : language),
+      ...(iconUri !== undefined ? { icon: iconUri } : {}),
+    },
+    hChildren: [],
+  }
+}
+
 function mapImage(node: Node, ctx: Ctx): void {
   const url = node.url ?? ''
   if (url === '') {
@@ -351,6 +401,7 @@ function walkTree(node: Node, directiveAncestors: string[], ctx: Ctx): void {
     node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id: ctx.slug(mdText(node)) } }
   } else if (node.type === 'inlineMath' || node.type === 'math') mapMath(node, ctx)
   else if (node.type === 'code' && node.lang?.toLowerCase() === 'mermaid') mapMermaid(node, ctx)
+  else if (node.type === 'code') mapCode(node, ctx)
   else if (node.type === 'image') mapImage(node, ctx)
   const nextAncestors = isDirective
     ? [...directiveAncestors, (node as DirectiveNode).name]
@@ -386,7 +437,7 @@ function collectAssemblyErrors(tree: Node): string[] {
     const hName = n.data?.hName
     if (hName && !hasComponent(hName)) missing.add(hName)
     if (n.type === 'table' && !hasComponent('thead')) missing.add('表格组件(dir-table)')
-    if (n.type === 'code' && !hasComponent('pre')) missing.add('代码块组件(code-block)')
+    if (n.type === 'image' && !hasComponent('img')) missing.add('图片组件(dir-image)')
     if (hName === 'x-form') {
       const kinds = n.data?.hProperties?.['kinds']
       if (typeof kinds === 'string' && kinds !== '') {

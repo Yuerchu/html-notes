@@ -26,6 +26,8 @@ export const GRAMMAR_IDS = [
   'yaml',
 ] as const
 
+export type GrammarId = (typeof GRAMMAR_IDS)[number]
+
 export const ALIASES: Record<string, string> = {
   ts: 'typescript',
   js: 'javascript',

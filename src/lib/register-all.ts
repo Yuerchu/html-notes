@@ -15,6 +15,7 @@ import './entries/dir-compare'
 import './entries/dir-steps'
 import './entries/dir-inline'
 import './entries/dir-icon'
+import './entries/dir-image'
 import './entries/dir-table'
 import './entries/dir-form'
 import './entries/dir-embed'
@@ -38,30 +39,3 @@ import './entries/sec-tabs'
 import './entries/sec-table'
 import './entries/sec-avatars'
 import './entries/sec-markdown'
-import './entries/grammar/bash'
-import './entries/grammar/c'
-import './entries/grammar/cpp'
-import './entries/grammar/css'
-import './entries/grammar/diff'
-import './entries/grammar/docker'
-import './entries/grammar/html'
-import './entries/grammar/ini'
-import './entries/grammar/javascript'
-import './entries/grammar/json'
-import './entries/grammar/powershell'
-import './entries/grammar/python'
-import './entries/grammar/rust'
-import './entries/grammar/sql'
-import './entries/grammar/toml'
-import './entries/grammar/tsx'
-import './entries/grammar/typescript'
-import './entries/grammar/yaml'
-import { provideIconData } from '@/highlight/file-icon'
-import { DEFAULT_ICON, FILE_EXTENSIONS, FILE_NAMES, ICON_SVG } from '@/highlight/icons.generated'
-
-provideIconData({
-  fileNames: FILE_NAMES,
-  fileExtensions: FILE_EXTENSIONS,
-  defaultIcon: DEFAULT_ICON,
-  iconSvg: ICON_SVG,
-})

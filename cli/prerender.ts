@@ -1,34 +1,57 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { PLAIN, resolveLanguage } from '@/highlight/languages'
 import type { Prerender } from '@/runtime/directives'
 import type { PrerenderRenderers } from '@/runtime/mapper'
 import { ASSET_MAX_BYTES, IMAGE_EXT_MIME, dataUriBytes } from '@/runtime/prerender'
 
 /**
  * CLI 侧预渲染器：公式（KaTeX → MathML）、Mermaid（beautiful-mermaid → SVG）、
- * 图片（本地文件 → data URI）。浏览器 chunk 一个字节都不带这些依赖（build-lib 断言）。
+ * 代码块（Shiki → 双主题 HTML + 单个 material 文件图标）、图片（本地文件 → data URI）。
+ * 浏览器 chunk 一个字节都不带这些依赖（build-lib 断言）。
  *
- * katex / beautiful-mermaid(+elkjs 1.5MB) 走动态 import：esbuild 单文件打包时编译成惰性
- * __esm 初始化，只有源码里真出现 `$` / ```mermaid 才付执行成本。
+ * katex / beautiful-mermaid(+elkjs 1.5MB) / shiki(+grammars) 走动态 import：esbuild 单文件打包时编译成惰性
+ * __esm 初始化，只有源码里真出现对应语法才付执行成本。
  */
 
 type KatexModule = typeof import('katex').default
 type MermaidModule = typeof import('beautiful-mermaid')
 type KeylineModule = typeof import('@/icons/keyline')
+type ShikiModule = typeof import('@/highlight/shiki')
+type FileIconModule = typeof import('@/highlight/file-icon')
 
 let katex: KatexModule | null = null
 let mermaid: MermaidModule | null = null
 let keyline: KeylineModule | null = null
+let shiki: ShikiModule | null = null
+let fileIcon: FileIconModule | null = null
 
 const MERMAID_FENCE_RE = /`{3,}\s*mermaid\b/i
 /** 行内 `:icon[…]` 或容器的 `icon=` 覆盖 */
 const ICON_RE = /:icon\[|\bicon=/
+/** 任意代码块（围栏或 4 空格缩进；同时兼容 markdown 原文与 report JSON 里转义后的字符串） */
+const CODE_BLOCK_RE = /`{3,}|~{3,}|(?:^|\n|\\n)(?: {4}|\t)\S/
+const CODE_LANG_RE = /(?:`{3,}|~{3,})[ \t]*([A-Za-z0-9_+#.-]+)/g
+
+function detectCodeLanguages(source: string): Set<string> {
+  const langs = new Set<string>()
+  for (const m of source.matchAll(CODE_LANG_RE)) {
+    const resolved = resolveLanguage(m[1])
+    if (resolved !== PLAIN) langs.add(resolved)
+  }
+  return langs
+}
 
 export async function preloadRenderers(source: string): Promise<void> {
   if (katex === null && source.includes('$')) katex = (await import('katex')).default
   if (mermaid === null && MERMAID_FENCE_RE.test(source)) mermaid = await import('beautiful-mermaid')
   if (keyline === null && ICON_RE.test(source)) keyline = await import('@/icons/keyline')
+  if (CODE_BLOCK_RE.test(source)) {
+    shiki ??= await import('@/highlight/shiki')
+    fileIcon ??= await import('@/highlight/file-icon')
+    await shiki.ensureHighlighter(detectCodeLanguages(source))
+  }
 }
 
 /** icons 子命令用：不经 markdown 也要能加载图标表 */
@@ -147,6 +170,14 @@ export function createRenderers(baseDir: string, warnings: string[]): PrerenderR
         throw new Error(`图标「${name}」不存在。${keyline.iconSuggestion(name)}`)
       }
       return keyline.iconSvg(name)
+    },
+    code(code, language, meta, title) {
+      if (shiki === null || fileIcon === null) {
+        throw new Error('内部错误: shiki 未预加载（preloadRenderers 未调用）')
+      }
+      const html = shiki.highlightCode(code, language, meta)
+      const icon = fileIcon.resolveCodeIcon(language, title) ?? undefined
+      return { html, icon }
     },
   }
 }

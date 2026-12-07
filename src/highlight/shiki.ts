@@ -8,42 +8,43 @@ import {
   transformerNotationHighlight,
   transformerNotationWordHighlight,
 } from '@shikijs/transformers'
-import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
+import { createHighlighterCore, type HighlighterCore, type LanguageRegistration } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
-import { registeredGrammars } from '@/lib/registry'
+import { PLAIN, type GrammarId } from './languages'
 
 /**
- * 整站唯一的 shiki highlighter（shiki/core + JS regex 引擎，零 WASM，
- * 照抄 meridian 的思路）。grammar **不在本模块 import**——由 grammar/<id> entry
- * 副作用注册进 registry，CLI 按文档 fence 语言装配；dev 走 register-all 全量。
- * start() 用注册表快照装配，之后 highlight() 同步调用。
+ * CLI 侧 Shiki 预渲染引擎（shiki/core + JS regex 引擎，零 WASM）。
+ * 仅在 CLI 侧经动态 import 惰性加载，浏览器 chunk 一个字节都不带（build-lib 有断言）。
  *
  * 双主题一次渲染：defaultColor:false，token 带 --shiki-light/--shiki-dark
- * 两个变量，亮暗由 index.css 选边、零运行时成本。
+ * 两个变量，亮暗切换由 code-block.css 选边、浏览器零运行时成本。
  */
 
-// 白名单/别名/resolveLanguage 在 languages.ts（与 CLI 校验共享，勿在此重复）
-export { PLAIN, resolveLanguage } from './languages'
-
-let highlighter: HighlighterCore | null = null
-let starting: Promise<void> | null = null
-
-/** 启动 highlighter（幂等）。以调用时 registry 里的 grammar 装配。 */
-export function start(): Promise<void> {
-  starting ??= createHighlighterCore({
-    themes: [themeLight, themeDark],
-    langs: registeredGrammars(),
-    engine: createJavaScriptRegexEngine(),
-  }).then((core) => {
-    highlighter = core
-  })
-  return starting
+const GRAMMAR_LOADERS: Record<GrammarId, () => Promise<{ default: LanguageRegistration[] }>> = {
+  bash: () => import('@shikijs/langs/bash'),
+  c: () => import('@shikijs/langs/c'),
+  cpp: () => import('@shikijs/langs/cpp'),
+  css: () => import('@shikijs/langs/css'),
+  diff: () => import('@shikijs/langs/diff'),
+  docker: () => import('@shikijs/langs/docker'),
+  html: () => import('@shikijs/langs/html'),
+  ini: () => import('@shikijs/langs/ini'),
+  javascript: () => import('@shikijs/langs/javascript'),
+  json: () => import('@shikijs/langs/json'),
+  powershell: () => import('@shikijs/langs/powershell'),
+  python: () => import('@shikijs/langs/python'),
+  rust: () => import('@shikijs/langs/rust'),
+  sql: () => import('@shikijs/langs/sql'),
+  toml: () => import('@shikijs/langs/toml'),
+  tsx: () => import('@shikijs/langs/tsx'),
+  typescript: () => import('@shikijs/langs/typescript'),
+  yaml: () => import('@shikijs/langs/yaml'),
 }
 
 const THEMES = { light: 'github-light', dark: 'github-dark' } as const
 
 /**
- * 行装饰（只加 class，样式在 index.base.css）：meta {1,3-5} 行高亮；代码内注记
+ * 行装饰（只加 class，样式在 code-block.css）：meta {1,3-5} 行高亮；代码内注记
  * [!code ++/--/highlight/focus/error/warning/word:x]。CLI 校验期已拦非法写法。
  */
 const TRANSFORMERS = [
@@ -55,22 +56,41 @@ const TRANSFORMERS = [
   transformerNotationWordHighlight(),
 ]
 
-/** 整块代码 → 带 <pre><code> 的 HTML。start() resolve 之前返回空串。 */
-export function highlight(code: string, language: string, meta?: string): string {
-  if (!highlighter) return ''
-  // 装配的 grammar 集合与文档语言集合由 CLI 同一份推导保证一致；
-  // 万一不一致（手改产物），降级 plaintext 而非抛错——高亮缺失可读，白屏不可读
+let highlighter: HighlighterCore | null = null
+const loadedLangs = new Set<string>()
+
+/** 确保 highlighter 已启动且所需语言 grammar 已加载（幂等）。 */
+export async function ensureHighlighter(languages: Iterable<string>): Promise<void> {
+  if (highlighter === null) {
+    highlighter = await createHighlighterCore({
+      themes: [themeLight, themeDark],
+      langs: [],
+      engine: createJavaScriptRegexEngine(),
+    })
+  }
+  const missing: GrammarId[] = []
+  for (const lang of languages) {
+    if (lang !== PLAIN && !loadedLangs.has(lang) && lang in GRAMMAR_LOADERS) {
+      missing.push(lang as GrammarId)
+    }
+  }
+  if (missing.length > 0) {
+    const mods = await Promise.all(missing.map((id) => GRAMMAR_LOADERS[id]()))
+    await highlighter.loadLanguage(...mods.flatMap((m) => m.default))
+    for (const id of missing) loadedLangs.add(id)
+  }
+}
+
+/** 同步把一段代码高亮为带 <pre class="shiki"> 的 HTML。调用前须 ensureHighlighter。 */
+export function highlightCode(code: string, language: string, meta?: string): string {
+  if (!highlighter) throw new Error('内部错误: shiki 未预加载（preloadRenderers 未调用）')
   const loaded = highlighter.getLoadedLanguages()
   const lang = loaded.includes(language) ? language : 'text'
-  try {
-    return highlighter.codeToHtml(code, {
-      lang,
-      themes: THEMES,
-      defaultColor: false,
-      meta: meta !== undefined ? { __raw: meta } : undefined,
-      transformers: TRANSFORMERS,
-    })
-  } catch {
-    return ''
-  }
+  return highlighter.codeToHtml(code, {
+    lang,
+    themes: THEMES,
+    defaultColor: false,
+    meta: meta !== undefined ? { __raw: meta } : undefined,
+    transformers: TRANSFORMERS,
+  })
 }

@@ -1,43 +1,12 @@
+import { DEFAULT_ICON, FILE_EXTENSIONS, FILE_NAMES, ICON_SVG } from './icons.generated'
+
 /**
- * Material Icon Theme 文件图标，按 VS Code 规则查询（精确文件名 → 最长后缀 → 默认）。
- * 数据源两级：CLI 装配的 `#__ICONS__` JSON 数据块（生产，按需注入；无 fence 的文档
- * 整块不存在）→ dev/fat 路径由 register-all 调 provideIconData 注入 icons.generated。
- * 刻意不在本模块 import icons.generated——那会把 18KB 数据永远打进 code-block chunk。
- * 两级都缺时降级无图标（图标缺失可读，抛错不值得）。
+ * Material Icon Theme 文件图标解析（仅 CLI 侧使用）：按 VS Code 规则查出单个 icon ID 与
+ * base64 data URI，写入 payload.prerender.codeIcons（同文档去重）。
+ * 浏览器侧不打包 icons.generated，也不再内联全量 #__ICONS__ 数据块（build-lib 有断言）。
  */
 
-export interface IconData {
-  fileNames: Record<string, string>
-  fileExtensions: Record<string, string>
-  defaultIcon: string
-  iconSvg: Record<string, string>
-}
-
-const EMPTY: IconData = { fileNames: {}, fileExtensions: {}, defaultIcon: '', iconSvg: {} }
-
-let provided: IconData | null = null
-let cached: IconData | null = null
-
-/** dev/fat 路径的 fallback 注入口（register-all 调用）。 */
-export function provideIconData(data: IconData): void {
-  provided = data
-}
-
-function iconData(): IconData {
-  if (cached) return cached
-  const el = document.getElementById('__ICONS__')
-  cached = el?.textContent ? (JSON.parse(el.textContent) as IconData) : (provided ?? EMPTY)
-  return cached
-}
-
-function dataUri(iconId: string | undefined): string | undefined {
-  if (!iconId) return undefined
-  const svg = iconData().iconSvg[iconId]
-  if (!svg) return undefined
-  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`
-}
-
-/** fence 语言 → 图标（借道该语言的代表性扩展名）。与 shiki 白名单对齐。 */
+/** fence 语言 → 代表性文件名（借道扩展名/文件名查图标）。与 src/highlight/languages.ts 白名单对齐。 */
 const LANGUAGE_FILES: Record<string, string> = {
   python: 'py',
   typescript: 'ts',
@@ -59,28 +28,37 @@ const LANGUAGE_FILES: Record<string, string> = {
   cpp: 'cpp',
 }
 
-/** 路径/文件名 → data URI 图标，永远有默认兜底。 */
-export function fileIconUrl(filePath: string): string {
-  const data = iconData()
+function toDataUri(iconId: string | undefined): { id: string; dataUri: string } | null {
+  if (!iconId) return null
+  const svg = ICON_SVG[iconId]
+  if (!svg) return null
+  return {
+    id: iconId,
+    dataUri: `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`,
+  }
+}
+
+function resolveByFilePath(filePath: string): { id: string; dataUri: string } | null {
   const name = filePath.split(/[/\\]/).pop()?.toLowerCase()
-  const fallback = dataUri(data.defaultIcon) ?? ''
+  const fallback = toDataUri(DEFAULT_ICON)
   if (!name) return fallback
 
-  const exact = dataUri(data.fileNames[name])
+  const exact = toDataUri(FILE_NAMES[name])
   if (exact) return exact
 
   // 最长后缀优先：setup.test.ts 先查 test.ts 再查 ts
   const parts = name.split('.')
   for (let i = 1; i < parts.length; i++) {
-    const byExt = dataUri(data.fileExtensions[parts.slice(i).join('.')])
+    const byExt = toDataUri(FILE_EXTENSIONS[parts.slice(i).join('.')])
     if (byExt) return byExt
   }
   return fallback
 }
 
-/** fence 语言（已 resolveLanguage 归一）→ 图标。 */
-export function languageIconUrl(language: string): string {
+/** 根据 fence 语言（已 resolveLanguage 归一）与可选 title 解析单个图标。 */
+export function resolveCodeIcon(language: string, title?: string): { id: string; dataUri: string } | null {
+  if (title !== undefined) return resolveByFilePath(title)
   const mapped = LANGUAGE_FILES[language]
-  if (!mapped) return fileIconUrl('file')
-  return fileIconUrl(mapped.startsWith('.') ? mapped.slice(1) : `code.${mapped}`)
+  if (!mapped) return resolveByFilePath('file')
+  return resolveByFilePath(mapped.startsWith('.') ? mapped.slice(1) : `code.${mapped}`)
 }

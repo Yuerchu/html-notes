@@ -35,12 +35,11 @@ for (const e of Object.values(manifest.entries)) {
 const stageName = `html-notes-${version}`
 const stage = path.join(rootDir, 'dist', stageName)
 fs.rmSync(stage, { recursive: true, force: true })
-for (const d of ['chunks', 'css', 'assets']) fs.mkdirSync(path.join(stage, d), { recursive: true })
+for (const d of ['chunks', 'css']) fs.mkdirSync(path.join(stage, d), { recursive: true })
 
 fs.copyFileSync(cliFile, path.join(stage, 'cli.mjs'))
 fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2))
 fs.copyFileSync(path.join(libDir, 'shell.html'), path.join(stage, 'shell.html'))
-fs.copyFileSync(path.join(libDir, 'assets', 'icons.json'), path.join(stage, 'assets', 'icons.json'))
 for (const f of keptChunks) fs.copyFileSync(path.join(libDir, 'chunks', f), path.join(stage, 'chunks', f))
 for (const f of keptCss) fs.copyFileSync(path.join(libDir, 'css', f), path.join(stage, 'css', f))
 fs.copyFileSync(licenseFile, path.join(stage, 'LICENSE'))

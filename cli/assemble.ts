@@ -52,9 +52,8 @@ export function assemble(opts: {
   payload: Payload
   /** entry 名集合（不含 boot，内部统一追加） */
   entries: Set<string>
-  includeIcons: boolean
 }): string {
-  const { distDir, manifest, payload, includeIcons } = opts
+  const { distDir, manifest, payload } = opts
   const entryNames = [...opts.entries, 'boot']
 
   // 1. entry → chunk/css 并集（fail-loud：漏 entry 绝不静默装出缺组件的文件）
@@ -114,14 +113,6 @@ export function assemble(opts: {
   const payloadJson = JSON.stringify(payload).replaceAll('<', '\\u003c')
   const payloadBlock = `${START}\n    <script type="application/json" id="__PAYLOAD__">${payloadJson}</script>\n    ${END}`
 
-  let iconsBlock = ''
-  if (includeIcons) {
-    const iconsPath = path.join(distDir, 'assets', 'icons.json')
-    if (!fs.existsSync(iconsPath)) fail(`图标数据缺失: ${iconsPath}`)
-    const iconsJson = fs.readFileSync(iconsPath, 'utf8').replaceAll('<', '\\u003c')
-    iconsBlock = `<script type="application/json" id="__ICONS__">${iconsJson}</script>`
-  }
-
   // 装配 entry 的 chunk 文件名列表（boot 由 glue 最后 import，不进 entries 数组）
   const entryFiles = entryNames
     .filter((n) => n !== 'boot')
@@ -134,7 +125,6 @@ export function assemble(opts: {
     html = html.replace(marker, () => value)
   }
   replaceOnce('<!--__COMPONENT_CSS__-->', componentCss)
-  replaceOnce('<!--__ICONS__-->', iconsBlock)
   replaceOnce('<!--__CHUNKS__-->', blocks.join('\n'))
   replaceOnce('/*__ENTRIES__*/[]', JSON.stringify(entryFiles))
 

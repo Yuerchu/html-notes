@@ -193,7 +193,6 @@ function writeOut(
   payload: Payload,
   meta: OutputMeta,
   entries: Set<string>,
-  includeIcons: boolean,
   opts: OutputOpts,
 ): void {
   if (opts.outFile === undefined) {
@@ -206,7 +205,7 @@ function writeOut(
   } else {
     try {
       const manifest = loadManifest(opts.distDir, VERSION)
-      html = assemble({ distDir: opts.distDir, manifest, payload, entries, includeIcons })
+      html = assemble({ distDir: opts.distDir, manifest, payload, entries })
       process.stderr.write(`装配 entries: ${[...entries].sort().join(', ')}\n`)
     } catch (e) {
       if (e instanceof AssembleError) die(2, e.message)
@@ -251,7 +250,6 @@ async function runNotes(inFile: string, opts: OutputOpts): Promise<void> {
       description: frontmatter.summary,
     },
     entriesForNotes(features),
-    features.hasCode,
     opts,
   )
 }
@@ -288,7 +286,6 @@ async function runReport(inFile: string, opts: OutputOpts): Promise<void> {
       description: `${report.meta.title}${period}`,
     },
     derivation.entries,
-    derivation.needsIcons,
     opts,
   )
 }
