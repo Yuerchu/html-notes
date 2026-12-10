@@ -14,5 +14,10 @@
       width: 220px;
       max-height: calc(100vh - var(--nv-topbar-height) - var(--space-16));
     }
+
+    /* 批注栏展开时让位，避免与右侧批注栏重叠 */
+    html[data-nv-rail-open='true'] .nv-toc {
+      display: none;
+    }
   }
 }

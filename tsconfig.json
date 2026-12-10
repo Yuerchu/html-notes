@@ -19,5 +19,5 @@
     "noUncheckedSideEffectImports": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "cli", "vite.config.ts"]
+  "include": ["src", "cli", "plugins/antigravity/src", "vite.config.ts"]
 }

@@ -1,7 +1,9 @@
 import { Badge } from '@yuerchu/ui/components/badge/badge'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { getHostBridge } from '@/lib/host'
 import type { DocKind, NoteArea, NotesFrontmatter } from '@/runtime/directives'
 import { AskAi } from './ask-ai'
+import { ReviewNotes, ReviewNotesToggle, useReviewAnnotations } from './review-notes'
 import { TopBar } from './top-bar'
 
 const AREA_LABEL: Record<NoteArea, string> = {
@@ -24,7 +26,7 @@ function kindLabel(fm: NotesFrontmatter): string | null {
   return KIND_LABEL[fm.kind]
 }
 
-/** 页面骨架：顶栏（类别章 + 标题 + 搜索 + 主题）+ 正文 header（h1 + 溯源徽章）+ 正文 + 页脚。 */
+/** 页面骨架：顶栏（类别章 + 标题 + 批注开关 + 问 AI + 搜索 + 主题）+ 正文 header + 批注容器 + 页脚。 */
 export function PageShell({
   frontmatter,
   markdown,
@@ -36,12 +38,37 @@ export function PageShell({
   children: ReactNode
 }) {
   const label = kindLabel(frontmatter)
+  const reviewState = useReviewAnnotations(frontmatter)
+
+  useEffect(() => {
+    const bridge = getHostBridge()
+    if (!bridge?.onReady) return
+    const viewerVersion =
+      document.querySelector('meta[name="viewer-version"]')?.getAttribute('content') ?? undefined
+    bridge.onReady({ viewerVersion, title: frontmatter.title })
+  }, [frontmatter.title])
+
   return (
     <>
       <TopBar
         brand={label !== null ? <Badge tone="accent">{label}</Badge> : undefined}
         title={frontmatter.title}
-        extra={<AskAi title={frontmatter.title} summary={frontmatter.summary} markdown={markdown} />}
+        extra={
+          <>
+            <ReviewNotesToggle
+              draftCount={reviewState.draftCount}
+              totalCount={reviewState.totalCount}
+              isOpen={reviewState.visible}
+              onToggle={() => reviewState.setRailOpen((open) => !open)}
+            />
+            <AskAi
+              title={frontmatter.title}
+              topic={frontmatter.topic}
+              summary={frontmatter.summary}
+              markdown={markdown}
+            />
+          </>
+        }
         contentWidth="prose"
       />
       <div className="nv-page" data-width="prose">
@@ -55,7 +82,9 @@ export function PageShell({
             <Badge>{frontmatter.date}</Badge>
           </div>
         </header>
-        <main className="nv-page__main nv-prose">{children}</main>
+        <ReviewNotes frontmatter={frontmatter} state={reviewState}>
+          {children}
+        </ReviewNotes>
         <footer className="nv-page__footer">
           {frontmatter.topic} · 生成于 {frontmatter.date} · html-notes
         </footer>

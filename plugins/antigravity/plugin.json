@@ -1,0 +1,15 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "html-notes-preview",
+  "displayName": "HTML Notes Preview",
+  "version": "0.9.0",
+  "description": "Preview .html and .htm files (including html-notes interactive documents) directly in the Antigravity side panel, with native review annotations bridge, source toggle, and open-in-browser.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Yuerchu",
+    "url": "https://github.com/Yuerchu"
+  },
+  "repository": "https://github.com/Yuerchu/html-notes",
+  "license": "Apache-2.0",
+  "keywords": ["html", "preview", "html-notes", "documentation", "review"]
+}
