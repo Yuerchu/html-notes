@@ -1,6 +1,7 @@
 import { Moon, Sun } from '@keyline-icons/react'
 import { Button } from '@yuerchu/ui/components/button/button'
 import type { ReactNode } from 'react'
+import { getHostBridge } from '@/lib/host'
 import { useSafeTheme } from '@/lib/use-safe-theme'
 import { SearchCommand } from './search-command'
 import './top-bar.css'
@@ -24,6 +25,7 @@ export interface TopBarProps {
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useSafeTheme()
+  if (getHostBridge()?.ui?.hideThemeToggle) return null
   const dark = resolvedTheme === 'dark'
   return (
     <Button

@@ -1,0 +1,135 @@
+/* 插件壳样式：全部基于 @yuerchu/ui 语义 token，注入 Shadow Root 内，与被预览文档完全隔离。 */
+@import '@yuerchu/ui/styles/index.css';
+
+:root {
+  --font-sans:
+    system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
+}
+
+@layer components {
+  .hp-root {
+    font: var(--text-body);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .hp-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    background: var(--background);
+    color: var(--text);
+    text-align: center;
+    pointer-events: auto;
+  }
+
+  .hp-overlay__title {
+    margin: 0;
+    font: var(--text-body-medium);
+    color: var(--text);
+  }
+
+  .hp-overlay__detail {
+    max-width: 480px;
+    margin: 0;
+    color: var(--text-secondary);
+    font: var(--text-small);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .hp-source {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    background: var(--background);
+    color: var(--text);
+    pointer-events: auto;
+  }
+
+  .hp-source__header {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .hp-source__info {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .hp-source__filename {
+    overflow: hidden;
+    max-width: 320px;
+    font: var(--text-body-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hp-source__meta {
+    color: var(--text-secondary);
+    font: var(--text-caption);
+    white-space: nowrap;
+  }
+
+  .hp-source__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .hp-source__body {
+    flex: 1;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    margin: 0;
+    padding: var(--space-4) var(--space-5) var(--space-16);
+    color: var(--text);
+    font: var(--text-code);
+    line-height: 1.65;
+    tab-size: 2;
+    white-space: pre;
+    user-select: text;
+  }
+
+  /* 仅负责固定定位与毛玻璃透底，外框/圆角/投影/间距全部交给上游 @yuerchu/ui Toolbar variant="floating" */
+  .hp-toolbar-anchor {
+    position: fixed;
+    right: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 20;
+    pointer-events: auto;
+  }
+
+  .hp-sel-anchor {
+    position: fixed;
+    z-index: 25;
+    pointer-events: auto;
+  }
+
+  .hp-floating {
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .hp-sel-bar__input {
+    width: 240px;
+  }
+}

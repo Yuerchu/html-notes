@@ -32,8 +32,14 @@ pnpm gen:fixture-prerender     # 改 fixture 的公式/mermaid/图片后重生 n
 pnpm gen:icons                 # 升级 @keyline-icons/react 后重生 src/icons/keyline.generated.ts
 node ~/.claude/tools/html-notes/cli.mjs extract --in x.html --out x.md   # 从产物无损还原源文件
 node ~/.claude/tools/html-notes/cli.mjs icons check                      # 搜 :icon[…] 用的图标名
-pnpm pack:dist                 # release 后打预构建分发包 dist/html-notes-<v>.zip
+pnpm build:plugin              # 构建 Antigravity 预览插件 → plugins/antigravity/dist/viewer.html
+pnpm pack:dist                 # release 后打预构建分发包 dist/html-notes-<v>.zip 与插件 zip
 ```
+
+## 宿主集成与 Antigravity 插件
+
+- **通用宿主桥接（`src/lib/host-bridge.ts`）**：任何外部 AI harness（Antigravity、VS Code / Zed Webview 等）均可在加载文档前注入 `window.__HTML_NOTES_HOST__`，接入主题同步、原生「问 AI」以及 Plan Mode 风格的划词批注分流（发给 AI / 引用到输入框 / 复制给作者）；独立浏览器与飞书预览无此对象时自动保持原行为。
+- **Antigravity 插件（`plugins/antigravity/`）**：基于 MCP Apps `file` entrypoint 认领 `.html` / `.htm`，在侧边栏直接渲染交互预览、提供 `@yuerchu/ui` 视觉统一的预览/源码切换与浏览器打开按钮。详见 [plugins/antigravity/README.md](./plugins/antigravity/README.md)。
 
 ## 预构建分发包（GitHub Releases）
 

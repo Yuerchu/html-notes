@@ -83,3 +83,35 @@ console.log(
     `  entries ${Object.keys(manifest.entries).length} · chunks ${keptChunks.size}（${chunksKB}KB）· css ${keptCss.size} · cli ${sizeKB(cliFile)}KB\n` +
     `  三类样例经分发包装配自检通过`,
 )
+
+/* 5. Antigravity 预览插件分发包：plugins/antigravity → dist/html-notes-antigravity-plugin-<version>.zip */
+const pluginSrcDir = path.join(rootDir, 'plugins', 'antigravity')
+if (fs.existsSync(path.join(pluginSrcDir, 'plugin.json'))) {
+  execFileSync('node', [path.join(rootDir, 'scripts', 'build-antigravity-plugin.mjs')], {
+    cwd: rootDir,
+    stdio: 'inherit',
+  })
+  const pluginStageName = `html-notes-antigravity-plugin-${version}`
+  const pluginStage = path.join(rootDir, 'dist', pluginStageName)
+  fs.rmSync(pluginStage, { recursive: true, force: true })
+  for (const d of ['assets', 'dist']) fs.mkdirSync(path.join(pluginStage, d), { recursive: true })
+  for (const f of ['plugin.json', 'mcp_config.json', 'server.mjs', 'README.md']) {
+    fs.copyFileSync(path.join(pluginSrcDir, f), path.join(pluginStage, f))
+  }
+  fs.copyFileSync(path.join(pluginSrcDir, 'assets', 'logo.svg'), path.join(pluginStage, 'assets', 'logo.svg'))
+  fs.copyFileSync(path.join(pluginSrcDir, 'dist', 'viewer.html'), path.join(pluginStage, 'dist', 'viewer.html'))
+  fs.copyFileSync(licenseFile, path.join(pluginStage, 'LICENSE'))
+
+  const pluginZip = path.join(rootDir, 'dist', `${pluginStageName}.zip`)
+  fs.rmSync(pluginZip, { force: true })
+  if (process.platform === 'win32') {
+    execFileSync('powershell', [
+      '-NoProfile',
+      '-Command',
+      `Compress-Archive -Path "${pluginStage}\\*" -DestinationPath "${pluginZip}" -CompressionLevel Optimal`,
+    ])
+  } else {
+    execFileSync('zip', ['-qr9', pluginZip, '.'], { cwd: pluginStage })
+  }
+  console.log(`[pack-dist] ${pluginZip}（${sizeKB(pluginZip)}KB）`)
+}
