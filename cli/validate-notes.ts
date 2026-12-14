@@ -1,4 +1,5 @@
 import {
+  markdownGfmOptions,
   remarkBr,
   remarkCjkFriendly,
   remarkCjkFriendlyGfmStrikethrough,
@@ -291,9 +292,9 @@ export function analyzeMarkdown(
 
   const tree = unified()
     .use(remarkParse)
-    .use(remarkGfm)
+    .use(remarkGfm, markdownGfmOptions)
     .use(remarkCjkFriendly)
-    .use(remarkCjkFriendlyGfmStrikethrough)
+    .use(remarkCjkFriendlyGfmStrikethrough, markdownGfmOptions)
     .use(remarkDirective)
     .use(remarkMath)
     .parse(markdown) as unknown as MdNode
