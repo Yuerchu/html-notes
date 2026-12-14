@@ -1,8 +1,8 @@
 import { ArrowUpRight } from '@keyline-icons/react'
+import { baseMarkdownRemarkPlugins } from '@yuerchu/ui/lib/markdown-plugins'
 import { createElement, type ComponentType, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkDirective from 'remark-directive'
-import remarkGfm from 'remark-gfm'
 import { registeredComponents, registeredRemarkPlugins } from '@/lib/registry'
 import { directiveMapper } from './mapper'
 import { usePrerender } from './prerender-context'
@@ -80,7 +80,12 @@ export function NotesMarkdown({ markdown }: { markdown: string }) {
   const components = { ...BASE_COMPONENTS, ...registeredComponents() } as unknown as Components
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm, remarkDirective, ...registeredRemarkPlugins(), [directiveMapper, { prerender }]]}
+      remarkPlugins={[
+        ...baseMarkdownRemarkPlugins,
+        remarkDirective,
+        ...registeredRemarkPlugins(),
+        [directiveMapper, { prerender }],
+      ]}
       remarkRehypeOptions={REMARK_REHYPE_OPTIONS}
       components={components}
     >

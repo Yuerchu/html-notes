@@ -43,7 +43,7 @@ interface ViewerState {
   canMessage: boolean
 }
 
-const app = new App({ name: 'HTML Notes Preview', version: '0.9.0' }, {}, { autoResize: false })
+const app = new App({ name: 'HTML Notes Preview', version: '0.9.1' }, {}, { autoResize: false })
 
 const themeSubscribers = new Set<(theme: 'light' | 'dark') => void>()
 const stateListeners = new Set<() => void>()
