@@ -22,7 +22,7 @@ const __dirname = path.dirname(__filename)
 const VIEWER_URI = 'ui://html-notes-preview/viewer.html'
 const VIEWER_MIME = 'text/html;profile=mcp-app'
 const VIEWER_HTML_PATH = path.join(__dirname, 'dist', 'viewer.html')
-const SERVER_INFO = { name: 'html-notes-preview-viewer', version: '0.9.0' }
+const SERVER_INFO = { name: 'html-notes-preview-viewer', version: '0.9.1' }
 const MAX_BROWSER_HTML_BYTES = 10 * 1024 * 1024
 
 function writeMessage(msg) {

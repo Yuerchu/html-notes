@@ -1,5 +1,10 @@
+import {
+  remarkBr,
+  remarkCjkFriendly,
+  remarkCjkFriendlyGfmStrikethrough,
+  remarkGfm,
+} from '@yuerchu/ui/lib/markdown-plugins'
 import remarkDirective from 'remark-directive'
-import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
@@ -287,9 +292,14 @@ export function analyzeMarkdown(
   const tree = unified()
     .use(remarkParse)
     .use(remarkGfm)
+    .use(remarkCjkFriendly)
+    .use(remarkCjkFriendlyGfmStrikethrough)
     .use(remarkDirective)
     .use(remarkMath)
     .parse(markdown) as unknown as MdNode
+
+  // 与浏览器共用白名单 <br> 转换：纯 <br>/<br/> 变为 break，其余原始 HTML 保留为 html 供下方告警
+  remarkBr()(tree)
 
   // directive 校验 + 预渲染填表（与浏览器 runtime 共用；行号换算回原文件）
   const remapLine = (msg: string): string =>
@@ -326,6 +336,11 @@ export function analyzeMarkdown(
       for (const kind of (n.data.hProperties['kinds'] as string).split(',')) {
         if (kind !== '') features.formKinds.add(kind)
       }
+    }
+    // 除白名单 <br> 外的原始 HTML 不会被 react-markdown 渲染，提前告警避免静默吐源码
+    if (n.type === 'html' && n.value) {
+      const sample = n.value.trim().replace(/\s+/g, ' ').slice(0, 60)
+      warnings.push(`${at}原始 HTML「${sample}」不会被渲染（仅白名单支持 <br> 换行；交互 HTML 请改用 :::embed）`)
     }
     // 未闭合容器的典型症状：`:::` 残留为字面文本
     if ((n.type === 'text' || n.type === 'paragraph') && n.value?.includes(':::')) {

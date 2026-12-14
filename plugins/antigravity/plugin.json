@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "html-notes-preview",
   "displayName": "HTML Notes Preview",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Preview .html and .htm files (including html-notes interactive documents) directly in the Antigravity side panel, with native review annotations bridge, source toggle, and open-in-browser.",
   "logo": "assets/logo.svg",
   "author": {
