@@ -14,6 +14,22 @@ export function hasIcon(name: string): boolean {
   return Object.hasOwn(ICONS, name)
 }
 
+/** 与 scripts/gen-keyline-icons.mjs 同源的 PascalCase → kebab-case 映射 */
+export function pascalToKebab(name: string): string {
+  return name
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2')
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .toLowerCase()
+}
+
+/** 原始属性串与内部 SVG path，供 ::demo 编译器按需内联单个图标组件 */
+export function iconParts(name: string): { attrs: string; inner: string } {
+  const entry = ICONS[name]
+  if (entry === undefined) throw new Error(`未知图标「${name}」`)
+  const [attrIdx, inner] = entry
+  return { attrs: ICON_ATTRS[attrIdx] ?? '', inner }
+}
+
 /**
  * 组装成随文字大小与颜色走的内联 SVG：width/height 用 1em、stroke 为 currentColor
  * （图标库原样），因此 `:icon[x]{v=danger}` 只需在外层 span 上改 color。

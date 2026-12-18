@@ -1,6 +1,7 @@
 import { Badge } from '@yuerchu/ui/components/badge/badge'
 import { useEffect } from 'react'
 import { TopBar } from '@/components/top-bar'
+import { getWidget } from '@/lib/registry'
 import type { Payload } from '@/runtime/directives'
 import { PrerenderProvider } from '@/runtime/prerender-context'
 import { RenderSection } from './render-section'
@@ -59,9 +60,11 @@ export function ReportRoot({ payload }: { payload: Payload }) {
   if (errors.length > 0) {
     throw new Error(errors.join('\n'))
   }
+  const Toast = getWidget('toast')
   return (
     <PrerenderProvider value={payload.prerender}>
       <ReportPage data={data} />
+      {Toast !== undefined && <Toast />}
     </PrerenderProvider>
   )
 }

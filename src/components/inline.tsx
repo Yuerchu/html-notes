@@ -1,4 +1,5 @@
 import { Badge, type BadgeProps } from '@yuerchu/ui/components/badge/badge'
+import { Kbd } from '@yuerchu/ui/components/kbd/kbd'
 import type { ReactNode } from 'react'
 import type { BADGE_VARIANTS } from '@/runtime/directives'
 
@@ -30,4 +31,17 @@ export function XNum({ v, children }: { v: string; children?: ReactNode }) {
       {children}
     </span>
   )
+}
+
+/** `:kbd[Cmd+K]` / `:kbd[Esc]` → @yuerchu/ui Kbd 按键标签。按 `+` 拆分组合键。 */
+export function XKbd({ children }: { children?: ReactNode }) {
+  const text = typeof children === 'string' ? children.trim() : ''
+  if (text.includes('+') && text !== '+') {
+    const keys = text
+      .split('+')
+      .map((k) => k.trim())
+      .filter(Boolean)
+    if (keys.length > 1) return <Kbd keys={keys} />
+  }
+  return <Kbd>{children}</Kbd>
 }

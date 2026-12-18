@@ -26,7 +26,50 @@ const input = {}
 for (const f of fs.readdirSync(entriesDir)) {
   if (f.endsWith('.ts')) input[f.replace(/\.ts$/, '')] = path.join(entriesDir, f)
 }
-console.log(`[build-lib] ${Object.keys(input).length} 个 entry`)
+
+// 白名单 @yuerchu/ui 公开组件与共享 React 运行时虚拟 entry（按需装配，未用到零开销）
+const catalogSrc = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'ui-catalog.ts'), 'utf8')
+const whitelistMatch = catalogSrc.match(/UI_WHITELIST\s*=\s*\[([\s\S]*?)\]\s*as const/)
+if (!whitelistMatch) throw new Error('[build-lib] 无法从 src/lib/ui-catalog.ts 解析 UI_WHITELIST')
+const uiSlugs = [...whitelistMatch[1].matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1])
+const virtualEntries = new Map()
+// react / react/jsx-runtime 是 CJS 包，Rollup 对 CJS 的 `export *` 不会静态展开具名导出；
+// 必须从 default 显式解构再 export const，才能生成稳定的 SystemJS 具名导出（useState / jsx / jsxs…）。
+virtualEntries.set(
+  '\0nv-entry:rt-react',
+  "import React from 'react';\n" +
+    'export default React;\n' +
+    'export const {\n' +
+    '  Children, Component, Fragment, Profiler, PureComponent, StrictMode, Suspense,\n' +
+    '  cloneElement, createContext, createElement, createRef, forwardRef, isValidElement,\n' +
+    '  lazy, memo, startTransition, use, useActionState, useCallback, useContext,\n' +
+    '  useDebugValue, useDeferredValue, useEffect, useId, useImperativeHandle,\n' +
+    '  useInsertionEffect, useLayoutEffect, useMemo, useOptimistic, useReducer,\n' +
+    '  useRef, useState, useSyncExternalStore, useTransition, version,\n' +
+    '} = React;\n',
+)
+virtualEntries.set(
+  '\0nv-entry:rt-jsx',
+  "import jsxRuntime from 'react/jsx-runtime';\n" +
+    'export default jsxRuntime;\n' +
+    'export const { Fragment, jsx, jsxs } = jsxRuntime;\n',
+)
+input['rt-react'] = '\0nv-entry:rt-react'
+input['rt-jsx'] = '\0nv-entry:rt-jsx'
+for (const slug of uiSlugs) {
+  const id = `\0nv-entry:ui-${slug}`
+  let code = `export * from '@yuerchu/ui/components/${slug}/${slug}';\n`
+  if (slug === 'toast') {
+    // 只有装配了 ui-toast 时才在根节点懒挂 ToastRegion，普通文档零开销
+    code +=
+      "import { ToastRegion } from '@yuerchu/ui/components/toast/toast';\n" +
+      "import { registerWidget } from '@/lib/registry';\n" +
+      "registerWidget('toast', ToastRegion);\n"
+  }
+  virtualEntries.set(id, code)
+  input[`ui-${slug}`] = id
+}
+console.log(`[build-lib] ${Object.keys(input).length} 个 entry（含 ${uiSlugs.length} 个 ui-* 与 2 个运行时导出）`)
 
 /* ---------- 1b. 组件 CSS 收集 ----------
    yuerchu-ui 与本项目的组件都 `import './x.css'`（样式写在 @layer components 里）。rollup 侧
@@ -66,6 +109,7 @@ const bundle = await rollup({
       // '@/x' 别名（与 vite/tsconfig 对齐）+ pinyin 空实现 + css 空模块
       name: 'nv-resolve',
       resolveId(source, importer) {
+        if (virtualEntries.has(source)) return source
         if (source.startsWith('@/')) {
           return this.resolve(path.join(rootDir, 'src', source.slice(2)), importer, { skipSelf: true })
         }
@@ -77,6 +121,7 @@ const bundle = await rollup({
         return { code: code.replace(PINYIN_IMPORT, 'Promise.resolve({ match: () => null })'), map: null }
       },
       load(id) {
+        if (virtualEntries.has(id)) return virtualEntries.get(id)
         if (CSS_RE.test(id)) {
           nameCss(id)
           return { code: 'export {}', moduleSideEffects: true }
@@ -183,9 +228,9 @@ for (const c of chunks) {
   }
   for (const c of chunks) {
     for (const moduleId of Object.keys(c.modules ?? {})) {
-      // 1000 个 keyline 图标表（337KB）与 material 文件图标全表（18KB）只属于 CLI：浏览器侧只拿 CLI 预渲染好的单个图标。
-      if (moduleId.includes('keyline.generated') || moduleId.includes('icons.generated')) {
-        throw new Error(`[build-lib] chunk ${c.fileName} 引入了图标全表（${moduleId}）——只有 cli/ 能 import`)
+      // 1000 个 keyline 图标表（337KB）、material 文件图标全表（18KB）与 UI 契约目录（200KB+）只属于 CLI：浏览器侧不得引入。
+      if (moduleId.includes('keyline.generated') || moduleId.includes('icons.generated') || moduleId.includes('ui-catalog.generated')) {
+        throw new Error(`[build-lib] chunk ${c.fileName} 引入了 CLI 专用元数据表（${moduleId}）——只有 cli/ 能 import`)
       }
       // Shiki 引擎与语言 grammar 只属于 CLI 预渲染
       if (/[\\/](?:@shikijs|shiki)[\\/]|[\\/]src[\\/]highlight[\\/](?:shiki|file-icon)\.ts$/.test(moduleId)) {
@@ -202,12 +247,12 @@ for (const c of chunks) {
       )
     }
   }
-  // notes-base 泄漏门禁：form / embed / image-viewer 必须经各自按需 entry 装配，不得静态进入基础底盘
+  // notes-base 泄漏门禁：form / embed / demo / prose / image-viewer 必须经各自按需 entry 装配，不得静态进入基础底盘
   for (const f of entries['notes-base'].chunks) {
     for (const moduleId of Object.keys(byFileName.get(f)?.modules ?? {})) {
-      if (/[\\/]src[\\/]form[\\/]|[\\/]src[\\/]runtime[\\/]map-embed\.ts$|[\\/]image-viewer[\\/]/.test(moduleId)) {
+      if (/[\\/]src[\\/]form[\\/]|[\\/]src[\\/]runtime[\\/]map-(?:embed|demo|prose)\.ts$|[\\/]image-viewer[\\/]/.test(moduleId)) {
         throw new Error(
-          `[build-lib] notes-base 闭包泄漏了按需模块（${moduleId}）——应经 dir-form / dir-embed / dir-image 按需装配`,
+          `[build-lib] notes-base 闭包泄漏了按需模块（${moduleId}）——应经对应按需 entry 装配`,
         )
       }
     }
@@ -216,6 +261,30 @@ for (const c of chunks) {
   for (const base of ['notes-base', 'report-base']) {
     if (!entries[base].css.includes('ui-command-palette.css')) {
       throw new Error(`[build-lib] ${base} 缺 ui-command-palette.css: ${entries[base].css.join(',')}`)
+    }
+  }
+  // 共享运行时导出完备性门禁：防 CJS `export *` 静默丢失具名导出（导致 demo 运行期 undefined.call）
+  const requiredExports = {
+    'rt-react.js': ['default', 'createElement', 'Fragment', 'useState', 'useEffect', 'useMemo', 'useRef', 'useCallback'],
+    'rt-jsx.js': ['jsx', 'jsxs', 'Fragment'],
+  }
+  for (const [fileName, names] of Object.entries(requiredExports)) {
+    const chunk = byFileName.get(fileName)
+    if (!chunk) throw new Error(`[build-lib] 缺少运行时 chunk: ${fileName}`)
+    const missing = names.filter((n) => !chunk.exports.includes(n))
+    if (missing.length > 0) {
+      throw new Error(`[build-lib] ${fileName} 缺少必需导出 ${missing.join(', ')}（实际: ${chunk.exports.join(', ')}）`)
+    }
+  }
+  // 白名单 ui-* 导出一致性门禁：catalog 声明的每个导出必须真正存在于对应的 ui-<slug>.js 中
+  const generatedCatalogText = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'ui-catalog.generated.ts'), 'utf8')
+  const exportMapMatch = generatedCatalogText.match(/UI_EXPORT_TO_SLUG:\s*Record<string,\s*string>\s*=\s*(\{[\s\S]*?\})\s*$/)
+  if (!exportMapMatch) throw new Error('[build-lib] 无法读取 UI_EXPORT_TO_SLUG 校验 ui-* 导出')
+  const exportToSlug = JSON.parse(exportMapMatch[1])
+  for (const [expName, slug] of Object.entries(exportToSlug)) {
+    const chunk = byFileName.get(`ui-${slug}.js`)
+    if (!chunk || !chunk.exports.includes(expName)) {
+      throw new Error(`[build-lib] ui-${slug}.js 缺少 catalog 声明的导出「${expName}」`)
     }
   }
   const kb = (name) =>
@@ -320,7 +389,7 @@ for (const c of chunks) {
 }
 const manifest = {
   version,
-  viewer_schema: 6,
+  viewer_schema: 7,
   loader: 'system',
   entries,
   chunks: chunkMeta,

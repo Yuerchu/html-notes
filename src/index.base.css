@@ -240,7 +240,9 @@
   .x-math--block {
     display: block;
     margin: var(--space-1) 0;
+    padding-block: var(--space-1);
     overflow-x: auto;
+    overflow-y: hidden;
     text-align: center;
   }
 

@@ -1,7 +1,7 @@
 // 把 @keyline-icons/react（MIT）的 1000 个 React 组件渲染成 SVG 数据表，供 CLI 侧
 // `:icon[name]` 预渲染查表。产物：src/icons/keyline.generated.ts（进版本控制）。
 //
-// 为什么用 react-dom/server 渲染而不是解析源码：浏览器侧的内置图标（tldr/compare/…）
+// 为什么用 react-dom/server 渲染而不是解析源码：浏览器侧的内置图标（tldr/顶栏/…）
 // 直接 import 同一批组件，codegen 走组件渲染 = 两端逐字同源，图标库升级也不会漂移。
 // React 只在本脚本（开发机）用，CLI 与产物都只碰生成出来的纯数据。
 //

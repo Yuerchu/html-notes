@@ -24,6 +24,10 @@ export interface DirectiveSpec {
 
 export const TLDR_VARIANTS = ['added', 'removed', 'changed', 'risk', 'info'] as const
 export const BADGE_VARIANTS = ['default', 'success', 'danger', 'warning', 'info', 'accent'] as const
+export const ALERT_TONES = ['neutral', 'success', 'warning', 'danger'] as const
+export const DIFF_LAYOUTS = ['unified', 'split'] as const
+export const DL_LAYOUTS = ['horizontal', 'vertical', 'grid'] as const
+export const DL_VARIANTS = ['plain', 'bordered'] as const
 /** `:icon[…]{v=…}` 的色档与 badge 同表（同一套语义色，少记一套名字） */
 export const ICON_VARIANTS = BADGE_VARIANTS
 
@@ -38,7 +42,7 @@ export const DIRECTIVES = {
   cards: {
     kind: 'container',
     hName: 'x-cards',
-    attributes: { cols: { values: ['2', '3'] } },
+    attributes: { cols: { values: ['2'] } },
   },
   tabs: { kind: 'container', hName: 'x-tabs', attributes: {} },
   tab: {
@@ -57,19 +61,6 @@ export const DIRECTIVES = {
   },
   flow: { kind: 'container', hName: 'x-flow', attributes: {} },
   step: { kind: 'leaf', hName: 'x-step', attributes: { sub: {}, icon: {} }, requiredParent: 'flow' },
-  compare: { kind: 'container', hName: 'x-compare', attributes: {} },
-  good: {
-    kind: 'container',
-    hName: 'x-good',
-    attributes: { title: {}, icon: {} },
-    requiredParent: 'compare',
-  },
-  bad: {
-    kind: 'container',
-    hName: 'x-bad',
-    attributes: { title: {}, icon: {} },
-    requiredParent: 'compare',
-  },
   table: {
     kind: 'container',
     hName: 'x-table',
@@ -90,7 +81,58 @@ export const DIRECTIVES = {
   },
   /** 外部网页（0.7.0）：读者点「加载」才联网；`::webpage[标题]{src="https://…"}` */
   webpage: { kind: 'leaf', hName: 'x-webpage', attributes: { src: { required: true }, height: {} } },
+  /**
+   * React 组件交互演示（0.10.0）：使用白名单 `@yuerchu/ui` 与 `@keyline-icons/react` 编写 TSX。
+   * 推荐叶子形态 `::demo[标题]{src="./demo.tsx" summary="…"}`（保持 .md 可读）；小片段可用 `:::demo` 容器。
+   */
+  demo: {
+    kind: 'container',
+    alsoKinds: ['leaf'],
+    hName: 'x-demo',
+    attributes: { title: {}, src: {}, summary: {}, maxHeight: {} },
+  },
+  /** 行间提示条（0.10.0）：比 tldr 更轻，基于 @yuerchu/ui Alert */
+  alert: {
+    kind: 'container',
+    hName: 'x-alert',
+    attributes: { tone: { values: ALERT_TONES }, title: {} },
+  },
+  /** 代码/配置差异对比（0.10.0）：包裹 ```diff 代码块，基于 @yuerchu/ui DiffView */
+  diff: {
+    kind: 'container',
+    hName: 'x-diff',
+    attributes: { title: {}, layout: { values: DIFF_LAYOUTS } },
+  },
+  /** 结构化 JSON 树视图（0.10.0）：包裹 ```json 代码块，基于 @yuerchu/ui JsonViewer */
+  json: {
+    kind: 'container',
+    hName: 'x-json',
+    attributes: { title: {}, depth: {}, searchable: {} },
+  },
+  /** 指标卡栅格（0.10.0）：Markdown 列表语法，基于 @yuerchu/ui Stat */
+  stats: {
+    kind: 'container',
+    hName: 'x-stats',
+    attributes: { cols: { values: ['2', '3'] } },
+  },
+  /** KV 详情清单（0.10.0）：Markdown 列表 `- 名称: 值`，基于 @yuerchu/ui DescriptionList */
+  dl: {
+    kind: 'container',
+    hName: 'x-dl',
+    attributes: {
+      layout: { values: DL_LAYOUTS },
+      variant: { values: DL_VARIANTS },
+      cols: { values: ['1', '2', '3'] },
+    },
+  },
+  /** 时间线（0.10.0）：Markdown 列表 `- 日期 | 标题 | 说明 | 语气`，基于 @yuerchu/ui Timeline */
+  timeline: {
+    kind: 'container',
+    hName: 'x-timeline',
+    attributes: { grouped: { values: ['true', 'false'] } },
+  },
   badge: { kind: 'text', hName: 'x-badge', attributes: { v: { values: BADGE_VARIANTS } } },
+  kbd: { kind: 'text', hName: 'x-kbd', attributes: {} },
   num: { kind: 'text', hName: 'x-num', attributes: { v: { required: true } } },
   icon: { kind: 'text', hName: 'x-icon', attributes: { v: { values: ICON_VARIANTS } } },
 } satisfies Record<string, DirectiveSpec>
@@ -116,15 +158,20 @@ export const DIRECTIVE_ENTRY = {
   qa: 'dir-faq',
   flow: 'dir-flow',
   step: 'dir-flow',
-  compare: 'dir-compare',
-  good: 'dir-compare',
-  bad: 'dir-compare',
   table: 'dir-table',
   steps: 'dir-steps',
   form: 'dir-form',
   embed: 'dir-embed',
   webpage: 'dir-embed',
+  demo: 'dir-demo',
+  alert: 'dir-alert',
+  diff: 'dir-diff',
+  json: 'dir-json',
+  stats: 'dir-stats',
+  dl: 'dir-dl',
+  timeline: 'dir-timeline',
   badge: 'dir-inline',
+  kbd: 'dir-inline',
   num: 'dir-inline',
   icon: 'dir-icon',
 } satisfies Record<DirectiveName, string>
@@ -171,8 +218,9 @@ export function storageScope(fm: Pick<NotesFrontmatter, 'kind' | 'type' | 'topic
  * v4（0.6.0）：frontmatter 增 kind，type 只表示须知领域（可缺省）
  * v5（0.7.0）：prerender 增 embeds 表（`::embed{src=…}` 引用的 demo 原文）
  * v6（0.9.0）：prerender 增 code / codeIcons 表（Shiki 代码高亮与文件图标迁至 CLI 预渲染）
+ * v7（0.10.0）：prerender 增 demos 表（`::demo{src=…}` 交互组件源码与依赖元数据）
  */
-export const VIEWER_SCHEMA = 6
+export const VIEWER_SCHEMA = 7
 
 /**
  * CLI 预渲染表：浏览器零 JS，只查表注入。math/mermaid/code 的 key 由
@@ -199,6 +247,11 @@ export interface Prerender {
    * extract 据此把 demo 写回原路径（按 sha256 自校验）
    */
   embeds: Record<string, EmbedFile>
+  /**
+   * `::demo{src=…}` 的相对路径（原样）→ TSX 原文与元数据（extract 据此写回 .tsx）。
+   * 编译后的 System.register 代码仅在 CLI 装配期提取为独立 <script>，不序列化进最终 __PAYLOAD__。
+   */
+  demos: Record<string, DemoFile>
   /** codePrerenderKey → 预渲染的高亮 HTML 与文件图标 ID */
   code: Record<string, PrerenderCode>
   /** material-icon-theme icon ID → data:image/svg+xml;base64,…（同文档去重） */
@@ -211,12 +264,24 @@ export interface EmbedFile {
   sha256: string
 }
 
+export interface DemoFile {
+  tsx: string
+  bytes: number
+  sha256: string
+  moduleId: string
+  entries: string[]
+  components: string[]
+  /** 仅 CLI 装配前暂存；写出 __PAYLOAD__ 前剔除，避免产物存两份代码 */
+  compiled?: string
+}
+
 export const emptyPrerender = (): Prerender => ({
   math: {},
   mermaid: {},
   assets: {},
   icons: {},
   embeds: {},
+  demos: {},
   code: {},
   codeIcons: {},
 })

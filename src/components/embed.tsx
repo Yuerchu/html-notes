@@ -76,8 +76,32 @@ const HTML_TAG_RE = /<html\b[^>]*>/i
 const HEAD_TAG_RE = /<head\b[^>]*>/i
 const DOCTYPE_RE = /^\s*<!doctype[^>]*>/i
 
+/** 从外层样式表抽取 @yuerchu/ui 的 @layer theme token（零重复体积，亮暗主题与外层同步） */
+let cachedTokensCss: string | null = null
+function extractThemeTokensCss(): string {
+  if (cachedTokensCss !== null) return cachedTokensCss
+  const parts: string[] = []
+  try {
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList
+      try {
+        rules = sheet.cssRules
+      } catch {
+        continue
+      }
+      for (const rule of Array.from(rules)) {
+        if (rule.cssText.startsWith('@layer theme')) parts.push(rule.cssText)
+      }
+    }
+  } catch {
+    // 忽略不可访问的样式表
+  }
+  cachedTokensCss = parts.join('\n')
+  return cachedTokensCss
+}
+
 /**
- * 把 CSP / 主题 / 默认样式 / 桥脚本注入作者的 HTML（只进 srcdoc，作者原文与 extract 不受影响）：
+ * 把 CSP / 主题 / @yuerchu/ui tokens / 默认样式 / 桥脚本注入作者的 HTML（只进 srcdoc，作者原文与 extract 不受影响）：
  * 主题属性写进作者自己的 <html>（没有就补一个）；meta/style/script 插在 <head> 开头（没有 head 就紧跟
  * <html>），必须留在 doctype 之后，否则子页面掉进怪异模式。
  */
@@ -86,10 +110,11 @@ function buildSrcdoc(source: string, theme: 'light' | 'dark', running: boolean, 
   let doc = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source
   // 静态预览去掉 <script>：反正不执行，留着浏览器会为每个被拦的脚本在控制台记一条错误
   if (!running) doc = doc.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+  const tokensCss = extractThemeTokensCss()
   const head =
     `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp(nonce, running)}">` +
-    `<style>:root{color-scheme:${theme};font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif}` +
-    `body{margin:0;padding:12px}</style>` +
+    `<style>${tokensCss}\n:root{color-scheme:${theme};--font-sans:system-ui,-apple-system,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;--font-mono:ui-monospace,'SF Mono',Consolas,monospace;font-family:var(--font-sans)}` +
+    `body{margin:0;padding:12px;background:var(--background,transparent);color:var(--text,inherit)}</style>` +
     bridge(nonce)
   // data-theme 紧跟 <html，排在作者属性前面（重复属性以第一个为准）；作者没写 class 才补同名 class
   const themeAttrs = (tag: string): string =>
@@ -231,30 +256,32 @@ export function XEmbed({
           </Button>
         </span>
       </figcaption>
-      <div className="nv-embed__stage" style={full ? undefined : { height: Number(height) }}>
-        <iframe
-          ref={frameRef}
-          // 切换「运行」时换 key：CSP 在 srcdoc 里，换文档最干净
-          key={running ? 'run' : 'static'}
-          className="nv-embed__frame"
-          title={label}
-          srcDoc={srcdoc}
-          sandbox="allow-scripts"
-          referrerPolicy="no-referrer"
-          onLoad={sendTheme}
-        />
-        {allowable && !running && (
-          <div className="nv-embed__consent nv-print-hidden">
-            <p className="nv-embed__consent-text">
-              <TriangleAlert size={16} aria-hidden />
-              这段内容带脚本，确认后才会运行（在隔离的沙箱里，读不到本页面，也不能联网）
-            </p>
-            <Button icon={<Play size={16} />} onPress={() => setRunning(true)}>
-              运行交互演示
-            </Button>
-          </div>
-        )}
-      </div>
+      {allowable && !running ? (
+        <div className="nv-embed__consent nv-print-hidden">
+          {summary !== undefined && <p className="nv-embed__consent-summary">{summary}</p>}
+          <p className="nv-embed__consent-text">
+            <TriangleAlert size={16} aria-hidden />
+            这段内容带脚本，确认后才会运行（在隔离的沙箱里，读不到本页面，也不能联网）
+          </p>
+          <Button size="sm" icon={<Play size={14} />} onPress={() => setRunning(true)}>
+            运行交互演示
+          </Button>
+        </div>
+      ) : (
+        <div className="nv-embed__stage" style={full ? undefined : { height: Number(height) }}>
+          <iframe
+            ref={frameRef}
+            // 切换「运行」时换 key：CSP 在 srcdoc 里，换文档最干净
+            key={running ? 'run' : 'static'}
+            className="nv-embed__frame"
+            title={label}
+            srcDoc={srcdoc}
+            sandbox="allow-scripts"
+            referrerPolicy="no-referrer"
+            onLoad={sendTheme}
+          />
+        </div>
+      )}
       <div className="nv-embed__print">
         <strong>{label}</strong>
         {summary !== undefined && <span>{summary}</span>}

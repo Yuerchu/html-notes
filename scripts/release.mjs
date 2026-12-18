@@ -155,6 +155,8 @@ for (const [file, cmd, limitKB] of LIMITS) {
 const chunksKB = fs
   .readdirSync(path.join(dest, 'chunks'))
   .reduce((s, f) => s + fs.statSync(path.join(dest, 'chunks', f)).size, 0)
+console.log('[release] ::demo / 正文组件族与门禁回归测试…')
+execSync('node scripts/test-demo.mjs', { cwd: rootDir, stdio: 'inherit' })
 console.log(`[release] 完成: ${dest}`)
 console.log(
   `[release]   cli.mjs ${sizeKB(path.join(dest, 'cli.mjs'))}KB · shell ${sizeKB(path.join(dest, 'shell.html'))}KB · ` +

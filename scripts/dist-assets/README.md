@@ -21,6 +21,7 @@ node cli.mjs report   --in x.json  --out x.html          # 报表 JSON → HTML
 node cli.mjs validate --in x.md                          # 只校验
 node cli.mjs extract  --in x.html  --out x.md            # 从 HTML 还原源文件
 node cli.mjs icons    check                              # 搜索 :icon[…] 可用的图标名
+node cli.mjs ui       select                             # 查询 ::demo 可用的 @yuerchu/ui 组件与 props
 ```
 
 - 校验失败按 stderr 的行号改 markdown 重跑；不要手改 HTML。

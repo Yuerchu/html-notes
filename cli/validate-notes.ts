@@ -22,15 +22,26 @@ import {
   type NotesFrontmatter,
   type Prerender,
 } from '@/runtime/directives'
+import { mapDemo } from '@/runtime/map-demo'
 import { mapEmbed, mapWebpage } from '@/runtime/map-embed'
+import { mapDiff, mapDl, mapFaq, mapJson, mapStats, mapTimeline } from '@/runtime/map-prose'
 import { collectDirectiveErrors, type PrerenderRenderers } from '@/runtime/mapper'
 
-// CLI 不 import React entry（dir-form / dir-embed），在此向共享 mapper 注册校验钩子
+// CLI 不 import React entry（dir-form / dir-embed / dir-demo / dir-diff…），在此向共享 mapper 注册校验钩子
 registerDirectiveMapper('form', (node, ctx) => mapForm(node, ctx.errors, ctx.warnings))
 registerDirectiveMapper('embed', (node, ctx) =>
   mapEmbed(node, node.type === 'leafDirective' ? ctx.mdText(node) : undefined, ctx.opts, ctx.errors, ctx.warnings),
 )
 registerDirectiveMapper('webpage', (node, ctx) => mapWebpage(node, ctx.mdText(node), ctx.errors, ctx.warnings))
+registerDirectiveMapper('demo', (node, ctx) =>
+  mapDemo(node, node.type === 'leafDirective' ? ctx.mdText(node) : undefined, ctx.opts, ctx.errors, ctx.warnings),
+)
+registerDirectiveMapper('diff', (node, ctx) => mapDiff(node, ctx.errors))
+registerDirectiveMapper('json', (node, ctx) => mapJson(node, ctx.errors))
+registerDirectiveMapper('stats', (node, ctx) => mapStats(node, ctx.errors))
+registerDirectiveMapper('dl', (node, ctx) => mapDl(node, ctx.errors))
+registerDirectiveMapper('timeline', (node, ctx) => mapTimeline(node, ctx.errors))
+registerDirectiveMapper('faq', (node, ctx) => mapFaq(node, ctx.errors))
 
 /**
  * notes 模式的生成前门禁（CLI 侧第一道，浏览器 runtime 是兜底）。
@@ -58,6 +69,10 @@ export interface MdFeatures {
   h2Count: number
   /** 内嵌页面（0.7.0）：进 AI-READABLE 的「Embedded pages」节 */
   embeds: { title: string; src?: string; summary?: string; html?: string }[]
+  /** React 组件交互演示（0.10.0）：进 AI-READABLE 与按需 entries */
+  demos: { title: string; src?: string; summary?: string; moduleId: string }[]
+  /** `::demo` / `:::demo` 静态分析出的依赖 entries（rt-react / rt-jsx / ui-*） */
+  demoEntries: Set<string>
 }
 
 export interface AnalyzeOptions {
@@ -214,6 +229,8 @@ export function emptyFeatures(): MdFeatures {
     hasMermaid: false,
     h2Count: 0,
     embeds: [],
+    demos: [],
+    demoEntries: new Set(),
   }
 }
 
@@ -331,6 +348,21 @@ export function analyzeMarkdown(
         summary: typeof p['summary'] === 'string' ? p['summary'] : undefined,
         html: typeof p['html'] === 'string' ? p['html'] : undefined,
       })
+    }
+    if (n.data?.hName === 'x-demo') {
+      const p = n.data.hProperties ?? {}
+      const moduleId = typeof p['moduleId'] === 'string' ? p['moduleId'] : ''
+      const src = typeof p['src'] === 'string' ? p['src'] : undefined
+      features.demos.push({
+        title: typeof p['title'] === 'string' ? p['title'] : '交互组件演示',
+        src,
+        summary: typeof p['summary'] === 'string' ? p['summary'] : undefined,
+        moduleId,
+      })
+      const demoFile = src !== undefined ? opts.prerender.demos[src] : opts.prerender.demos[`__inline__:${moduleId}`]
+      if (demoFile) {
+        for (const e of demoFile.entries) features.demoEntries.add(e)
+      }
     }
     // mapForm（collectDirectiveErrors 内）先跑，通过才写 kinds；失败时 errors 非空、装配不会发生
     if (n.data?.hName === 'x-form' && typeof n.data.hProperties?.['kinds'] === 'string') {

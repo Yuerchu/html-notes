@@ -13,8 +13,9 @@ export function NotesRoot({ payload }: { payload: Payload }) {
   useEffect(() => {
     document.title = frontmatter.title
   }, [frontmatter.title])
-  // 页面级可选部件（目录）：CLI 按标题数装配，缺省即不渲染
+  // 页面级可选部件（目录 / ToastRegion）：CLI 按需装配，缺省即不渲染
   const Toc = getWidget('toc')
+  const Toast = getWidget('toast')
   return (
     <NotesProvider value={frontmatter}>
       <PrerenderProvider value={prerender}>
@@ -22,6 +23,7 @@ export function NotesRoot({ payload }: { payload: Payload }) {
           <NotesMarkdown markdown={markdown} />
         </PageShell>
         {Toc !== undefined && <Toc />}
+        {Toast !== undefined && <Toast />}
       </PrerenderProvider>
     </NotesProvider>
   )

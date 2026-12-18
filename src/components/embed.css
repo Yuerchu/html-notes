@@ -78,26 +78,31 @@
     background: transparent;
   }
 
-  /* 带脚本的演示：盖在静态预览上的「运行」遮罩，读者确认后才执行 */
+  /* 带脚本的演示：未运行前收成紧凑占位卡，点击运行后再展开到目标 height */
   .nv-embed__consent {
-    position: absolute;
-    inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-3);
-    padding: var(--space-6);
-    background: color-mix(in srgb, var(--surface) 82%, transparent);
-    backdrop-filter: blur(2px);
+    gap: var(--space-2);
+    min-height: 120px;
+    padding: var(--space-5) var(--space-6);
+    background: var(--surface-sunken);
     text-align: center;
+  }
+
+  .nv-embed__consent-summary {
+    max-width: 520px;
+    margin: 0;
+    color: var(--text);
+    font: var(--text-body);
   }
 
   .nv-embed__consent-text {
     display: flex;
     align-items: flex-start;
     gap: var(--space-2);
-    max-width: 420px;
+    max-width: 480px;
     margin: 0;
     color: var(--text-secondary);
     font: var(--text-small);

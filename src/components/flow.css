@@ -56,6 +56,17 @@
     font: var(--text-caption);
   }
 
+  .nv-flow-chart[data-vertical],
+  .nv-flow-chart[data-vertical] .nv-flow-chart__cell {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nv-flow-chart[data-vertical] .nv-flow-chart__arrow {
+    align-self: center;
+    transform: rotate(90deg);
+  }
+
   @media (max-width: 640px) {
     .nv-flow-chart,
     .nv-flow-chart__cell {

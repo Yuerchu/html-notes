@@ -232,6 +232,13 @@ const noEvalMod = loadInNoEvalContext()
       assert.equal(actual, expected, `${label}/${out.label} 默认值计算不一致`)
     }
   }
+
+  // YAML 格式在禁 eval CSP 环境下同样通过
+  const yamlRes = collectFormErrors(
+    `fields:\n  - { kind: segment, name: mode, label: 档位, default: std, options: [{ value: std, label: 标准 }, { value: pro, label: 专家 }] }\noutputs:\n  - { label: 价格, expr: '({std: 4, pro: 8})[mode]', unit: FC }\n`,
+    'yaml',
+  )
+  assert.deepEqual([...yamlRes.errors], [], `YAML form 校验失败: ${yamlRes.errors.join('; ')}`)
 }
 
 console.log('[test-form-expr] ALL PASSED (含 V8 codeGeneration.strings=false 无 unsafe-eval CSP 实测)')

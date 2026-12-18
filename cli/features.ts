@@ -21,6 +21,8 @@ export function entriesForMd(f: MdFeatures): Set<string> {
   if (f.hasImage) entries.add('dir-image')
   // 一 directive 多 entry：dir-form 由 DIRECTIVE_ENTRY 提供，控件按实际 kind 选件
   for (const kind of f.formKinds) entries.add(FORM_KIND_ENTRY[kind as FieldKind])
+  // ::demo / :::demo 静态推导的 rt-react / rt-jsx / ui-* entries
+  for (const e of f.demoEntries) entries.add(e)
   if (f.hasMath) entries.add('dir-math')
   if (f.hasMermaid) entries.add('dir-mermaid')
   return entries

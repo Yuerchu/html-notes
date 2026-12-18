@@ -52,8 +52,10 @@ export function assemble(opts: {
   payload: Payload
   /** entry 名集合（不含 boot，内部统一追加） */
   entries: Set<string>
+  /** CLI 动态编译出的额外命名 SystemJS chunk（如 ::demo 的 System.register("nv:demo-xxx.js", …)） */
+  extraChunks?: string[]
 }): string {
-  const { distDir, manifest, payload } = opts
+  const { distDir, manifest, payload, extraChunks = [] } = opts
   const entryNames = [...opts.entries, 'boot']
 
   // 1. entry → chunk/css 并集（fail-loud：漏 entry 绝不静默装出缺组件的文件）
@@ -81,6 +83,9 @@ export function assemble(opts: {
     if (idx === -1) fail(`chunk「${file}」不是 system 格式——库损坏`)
     code = `${code.slice(0, idx)}System.register(${JSON.stringify(`nv:${file}`)}, ${code.slice(idx + 'System.register('.length)}`
     blocks.push(`<script>\n${escapeInline(code)}\n</script>`)
+  }
+  for (const extra of extraChunks) {
+    blocks.push(`<script>\n${escapeInline(extra)}\n</script>`)
   }
 
   // 3. 组件 css（每份自带 @layer components）。顺序：yuerchu-ui 的（ui-*）在前、本项目的（nv-*）
