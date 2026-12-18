@@ -1,3 +1,4 @@
+import YAML from 'yaml'
 import {
   charsetViolation,
   compileExpr,
@@ -149,10 +150,10 @@ function runEvalChecks(spec: FormSpec, errors: string[], warnings: string[]): vo
 }
 
 /**
- * 校验一段 form spec JSON 文本（结构 + 表达式 + 枚举实跑）。
+ * 校验一段 form spec 文本（支持 YAML 或 JSON；结构 + 表达式 + 枚举实跑）。
  * 通过时返回 spec 与去重后的 kind 清单（CLI 装配与 collectAssemblyErrors 的口径）。
  */
-export function collectFormErrors(specJson: string): {
+export function collectFormErrors(specText: string, format: 'json' | 'yaml' = 'json'): {
   errors: string[]
   warnings: string[]
   spec: FormSpec | null
@@ -160,10 +161,10 @@ export function collectFormErrors(specJson: string): {
 } {
   let raw: unknown
   try {
-    raw = JSON.parse(specJson)
+    raw = format === 'yaml' ? YAML.parse(specText) : JSON.parse(specText)
   } catch (e) {
     return {
-      errors: [`form spec JSON 解析失败: ${e instanceof Error ? e.message : String(e)}`],
+      errors: [`form spec ${format.toUpperCase()} 解析失败: ${e instanceof Error ? e.message : String(e)}`],
       warnings: [],
       spec: null,
       kinds: [],
@@ -187,21 +188,22 @@ export function mapForm(node: Node, errors: string[], warnings: string[]): void 
   const fence = children.find((c) => c.type === 'code')
   const extras = children.filter((c) => c !== fence)
   if (fence === undefined) {
-    errors.push(at(node, ':::form 内必须包含一个 ```json 代码块（fields/outputs 声明）'))
+    errors.push(at(node, ':::form 内必须包含一个 ```yaml 或 ```json 代码块（fields/outputs 声明，推荐 yaml）'))
     return
   }
-  if ((fence.lang ?? '').toLowerCase() !== 'json') {
-    errors.push(at(fence, `:::form 内的代码块语言必须是 json，实际「${fence.lang ?? '(无)'}」`))
+  const lang = (fence.lang ?? '').toLowerCase()
+  if (lang !== 'json' && lang !== 'yaml' && lang !== 'yml') {
+    errors.push(at(fence, `:::form 内的代码块语言必须是 yaml 或 json，实际「${fence.lang ?? '(无)'}」`))
     return
   }
   if (extras.length > 0) {
     errors.push(
-      at(extras[0]!, ':::form 内只允许恰好一个 json 代码块，不允许其他内容（说明文字写在容器外）'),
+      at(extras[0]!, ':::form 内只允许恰好一个 yaml/json 代码块，不允许其他内容（说明文字写在容器外）'),
     )
     return
   }
 
-  const result = collectFormErrors(fence.value ?? '')
+  const result = collectFormErrors(fence.value ?? '', lang === 'json' ? 'json' : 'yaml')
   errors.push(...result.errors.map((e) => at(fence, `:::form ${e}`)))
   warnings.push(...result.warnings.map((w) => at(fence, `:::form ${w}`)))
   if (result.spec === null) return

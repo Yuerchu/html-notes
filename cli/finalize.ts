@@ -17,6 +17,8 @@ export interface FinalizeInput {
   version: string
   /** `::embed{src=…}` 引用的文件数：原文不在 SOURCE 行范围内，索引行要说一声 */
   embedFiles?: number
+  /** `::demo{src=…}` 引用的 .tsx 文件数：原文不在 SOURCE 行范围内，extract 还原 */
+  demoFiles?: number
 }
 
 export class FinalizeError extends Error {}
@@ -93,6 +95,9 @@ export function finalizeHtml(input: FinalizeInput): string {
     `"</script" is written as "<\\/script", "<!" + "--" is written as "<\\!--" | ` +
     (input.embedFiles !== undefined && input.embedFiles > 0
       ? `${input.embedFiles} embedded page file(s) are NOT in the SOURCE lines: extract writes them back next to the restored markdown | `
+      : '') +
+    (input.demoFiles !== undefined && input.demoFiles > 0
+      ? `${input.demoFiles} interactive demo .tsx file(s) are NOT in the SOURCE lines: extract writes them back next to the restored markdown | `
       : '') +
     `everything after line ${sourceEnd} is viewer runtime code, skip it | ` +
     `restore: node cli.mjs extract --in <this>.html --out <out>.${input.source.mime === 'text/markdown' ? 'md' : 'json'} -->`

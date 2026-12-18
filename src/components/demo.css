@@ -1,0 +1,120 @@
+@layer components {
+  .nv-demo {
+    overflow: hidden;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .nv-demo__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-sunken);
+    font: var(--text-small);
+  }
+
+  .nv-demo__title {
+    overflow: hidden;
+    flex: 1;
+    min-width: 0;
+    font: var(--text-small-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nv-demo__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+  }
+
+  .nv-demo__stage {
+    padding: var(--space-4);
+    background: var(--surface);
+  }
+
+  .nv-demo[data-fullscreen] {
+    position: fixed;
+    z-index: var(--z-overlay);
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .nv-demo[data-fullscreen] .nv-demo__stage {
+    flex: 1;
+    overflow: auto;
+    padding: var(--space-6);
+  }
+
+  .nv-demo__loading {
+    padding: var(--space-6);
+    color: var(--text-secondary);
+    font: var(--text-small);
+    text-align: center;
+  }
+
+  .nv-demo__error {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--danger);
+    border-radius: var(--radius-control);
+    background: var(--danger-bg);
+  }
+
+  .nv-demo__error-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--danger-fg);
+    font: var(--text-small-medium);
+  }
+
+  .nv-demo__error-detail {
+    margin: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    color: var(--text-secondary);
+    font: var(--text-code);
+    white-space: pre-wrap;
+  }
+
+  .nv-demo__print {
+    display: none;
+  }
+
+  @media print {
+    .nv-demo {
+      break-inside: avoid;
+    }
+
+    .nv-demo__stage {
+      display: none;
+    }
+
+    .nv-demo__print {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-3);
+      font: var(--text-small);
+    }
+
+    .nv-demo__print-note {
+      color: var(--text-secondary);
+    }
+  }
+}

@@ -11,6 +11,7 @@ import { deriveReport, entriesForNotes } from './features'
 import { finalizeHtml, FinalizeError } from './finalize'
 import { assetTotalBytes, createRenderers, loadIcons, preloadRenderers } from './prerender'
 import { ASSET_TOTAL_WARN_BYTES } from '@/runtime/prerender'
+import { formatCatalogIndex, formatComponentDetail, queryUiCatalog, UI_COMPONENT_COUNT } from './ui-search'
 import { validateNotesSource, type MdFeatures } from './validate-notes'
 
 /**
@@ -86,7 +87,12 @@ function commentSafe(text: string): string {
   return text.replaceAll('-->', '——>')
 }
 
-function aiSummaryForNotes(fm: NotesFrontmatter, embeds: MdFeatures['embeds'] = [], prerender?: Prerender): string {
+function aiSummaryForNotes(
+  fm: NotesFrontmatter,
+  embeds: MdFeatures['embeds'] = [],
+  demos: MdFeatures['demos'] = [],
+  prerender?: Prerender,
+): string {
   const lines: string[] = [
     'AI-READABLE SUMMARY (plain text, no HTML parsing needed)',
     '==========================================================',
@@ -112,6 +118,16 @@ function aiSummaryForNotes(fm: NotesFrontmatter, embeds: MdFeatures['embeds'] = 
       const where = e.src !== undefined ? e.src : 'inline'
       const size = file !== undefined ? `${file.bytes}B sha256:${file.sha256.slice(0, 12)}` : `${new TextEncoder().encode(e.html ?? '').length}B`
       lines.push(`- ${e.title} | ${where} | ${size}${e.summary !== undefined ? ` | ${e.summary}` : ''}`)
+    }
+  }
+  if (demos.length > 0) {
+    lines.push('Interactive component demos (@yuerchu/ui TSX; file-backed ones are restored by extract):')
+    for (const d of demos) {
+      const file = d.src !== undefined ? prerender?.demos[d.src] : prerender?.demos[`__inline__:${d.moduleId}`]
+      const where = d.src !== undefined ? d.src : 'inline'
+      const comps = file && file.components.length > 0 ? ` | ui:${file.components.join(',')}` : ''
+      const size = file !== undefined ? ` | ${file.bytes}B` : ''
+      lines.push(`- ${d.title} | ${where}${size}${comps}${d.summary !== undefined ? ` | ${d.summary}` : ''}`)
     }
   }
   lines.push('==========================================================')
@@ -187,6 +203,28 @@ interface OutputMeta {
   title: string
   description: string
   embedFiles?: number
+  demoFiles?: number
+}
+
+/** 抽出 prerender.demos 里编译好的 System.register chunk，并把不该进 __PAYLOAD__ 的 compiled 与内联占位清掉 */
+function detachCompiledDemos(prerender: Prerender): { extraChunks: string[]; demoFiles: number } {
+  const extraChunks: string[] = []
+  const seenModules = new Set<string>()
+  const cleaned: Prerender['demos'] = {}
+  let demoFiles = 0
+  for (const [key, item] of Object.entries(prerender.demos)) {
+    if (item.compiled !== undefined && !seenModules.has(item.moduleId)) {
+      seenModules.add(item.moduleId)
+      extraChunks.push(item.compiled)
+    }
+    if (!key.startsWith('__inline__:')) {
+      const { compiled: _c, ...rest } = item
+      cleaned[key] = rest
+      demoFiles += 1
+    }
+  }
+  prerender.demos = cleaned
+  return { extraChunks, demoFiles }
 }
 
 function writeOut(
@@ -194,6 +232,7 @@ function writeOut(
   meta: OutputMeta,
   entries: Set<string>,
   opts: OutputOpts,
+  extraChunks: string[] = [],
 ): void {
   if (opts.outFile === undefined) {
     process.stderr.write('校验通过（validate-only，未指定 --out）\n')
@@ -201,11 +240,14 @@ function writeOut(
   }
   let html: string
   if (opts.template !== undefined) {
+    if (extraChunks.length > 0) {
+      die(2, '包含 ::demo / :::demo 的文档仅支持默认按需装配模式，不支持 --template 旧模板')
+    }
     html = inject(opts.template, payload)
   } else {
     try {
       const manifest = loadManifest(opts.distDir, VERSION)
-      html = assemble({ distDir: opts.distDir, manifest, payload, entries })
+      html = assemble({ distDir: opts.distDir, manifest, payload, entries, extraChunks })
       process.stderr.write(`装配 entries: ${[...entries].sort().join(', ')}\n`)
     } catch (e) {
       if (e instanceof AssembleError) die(2, e.message)
@@ -239,18 +281,22 @@ async function runNotes(inFile: string, opts: OutputOpts): Promise<void> {
   if (errors.length > 0 || frontmatter === null) {
     die(1, `校验未通过（${errors.length} 个错误）——修改 markdown 后重试，不要手改 HTML`)
   }
+  const aiSummary = aiSummaryForNotes(frontmatter, features.embeds, features.demos, prerender)
+  const { extraChunks, demoFiles } = detachCompiledDemos(prerender)
   const payload: Payload = { mode: 'notes', viewer_schema: VIEWER_SCHEMA, frontmatter, markdown, prerender }
   writeOut(
     payload,
     {
-      aiSummary: aiSummaryForNotes(frontmatter, features.embeds, prerender),
+      aiSummary,
       embedFiles: Object.keys(prerender.embeds).length,
+      demoFiles,
       source: { text: source, mime: 'text/markdown' },
       title: frontmatter.title,
       description: frontmatter.summary,
     },
     entriesForNotes(features),
     opts,
+    extraChunks,
   )
 }
 
@@ -275,18 +321,22 @@ async function runReport(inFile: string, opts: OutputOpts): Promise<void> {
     die(1, `校验未通过（${allErrors.length} 个错误）`)
   }
   const report = data as ReportData
+  const { extraChunks, demoFiles } = detachCompiledDemos(prerender)
   const payload: Payload = { mode: 'report', viewer_schema: VIEWER_SCHEMA, data, prerender }
   const period = report.meta.period ? ` ${report.meta.period.since} ~ ${report.meta.period.until}` : ''
   writeOut(
     payload,
     {
       aiSummary: aiSummaryForReport(report),
+      embedFiles: Object.keys(prerender.embeds).length,
+      demoFiles,
       source: { text: source, mime: 'application/json' },
       title: report.meta.title,
       description: `${report.meta.title}${period}`,
     },
     derivation.entries,
     opts,
+    extraChunks,
   )
 }
 
@@ -316,44 +366,62 @@ function runExtract(inFile: string, outFile: string | undefined, force: boolean)
   }
   if (outFile === undefined) {
     process.stdout.write(text)
-    const n = Object.keys(payload.prerender?.embeds ?? {}).length
-    if (n > 0) process.stderr.write(`[提示] 产物里有 ${n} 个内嵌页面文件，输出到 stdout 时不还原；加 --out 才会写回\n`)
+    const nEmbed = Object.keys(payload.prerender?.embeds ?? {}).length
+    const nDemo = Object.keys(payload.prerender?.demos ?? {}).length
+    if (nEmbed > 0 || nDemo > 0) {
+      process.stderr.write(
+        `[提示] 产物里有 ${nEmbed} 个内嵌页面、${nDemo} 个交互组件文件，输出到 stdout 时不还原；加 --out 才会写回\n`,
+      )
+    }
     return
   }
   if (!outFile.endsWith(ext)) process.stderr.write(`[警告] 该产物的源文件类型是 ${ext}，输出文件名后缀不符\n`)
-  // 内嵌页面文件（0.7.0）：先全部校验能不能写，再一起落盘——不留下半套
-  const embeds = Object.entries(payload.prerender?.embeds ?? {})
+  // 附带文件（embeds .html + demos .tsx）：先全部校验能不能写，再一起落盘——不留下半套
+  const attached: Array<{ kind: string; src: string; content: string; sha256: string }> = [
+    ...Object.entries(payload.prerender?.embeds ?? {}).map(([src, f]) => ({
+      kind: '内嵌页面',
+      src,
+      content: f.html,
+      sha256: f.sha256,
+    })),
+    ...Object.entries(payload.prerender?.demos ?? {}).map(([src, f]) => ({
+      kind: '交互组件',
+      src,
+      content: f.tsx,
+      sha256: f.sha256,
+    })),
+  ]
   const baseDir = path.dirname(path.resolve(outFile))
-  const plan: { target: string; html: string; src: string }[] = []
-  for (const [src, file] of embeds) {
-    let decoded = src
+  const plan: { target: string; content: string; src: string; kind: string }[] = []
+  for (const file of attached) {
+    let decoded = file.src
     try {
-      decoded = decodeURIComponent(src)
+      decoded = decodeURIComponent(file.src)
     } catch {
       // 原样当路径
     }
     const target = path.resolve(baseDir, decoded)
     if (path.relative(baseDir, target).startsWith('..')) {
-      die(2, `内嵌页面「${src}」在输出目录之外（${target}）——请把 --out 放到与原 md 相同的目录层级后重试`)
+      die(2, `${file.kind}「${file.src}」在输出目录之外（${target}）——请把 --out 放到与原 md 相同的目录层级后重试`)
     }
-    const bytes = Buffer.from(file.html, 'utf8')
+    const bytes = Buffer.from(file.content, 'utf8')
     if (createHash('sha256').update(bytes).digest('hex') !== file.sha256) {
-      die(2, `内嵌页面「${src}」的内容与记录的 sha256 不符——产物被改动或损坏`)
+      die(2, `${file.kind}「${file.src}」的内容与记录的 sha256 不符——产物被改动或损坏`)
     }
     if (fs.existsSync(target) && !fs.readFileSync(target).equals(bytes) && !force) {
-      die(1, `内嵌页面「${src}」的目标文件已存在且内容不同：${target}\n不会覆盖；确认要覆盖请加 --force`)
+      die(1, `${file.kind}「${file.src}」的目标文件已存在且内容不同：${target}\n不会覆盖；确认要覆盖请加 --force`)
     }
-    plan.push({ target, html: file.html, src })
+    plan.push({ target, content: file.content, src: file.src, kind: file.kind })
   }
   fs.mkdirSync(baseDir, { recursive: true })
   fs.writeFileSync(outFile, text)
   for (const p of plan) {
     fs.mkdirSync(path.dirname(p.target), { recursive: true })
-    fs.writeFileSync(p.target, p.html)
+    fs.writeFileSync(p.target, p.content)
   }
   process.stderr.write(
     `已还原 ${outFile}（${payload.mode}，viewer_schema v${payload.viewer_schema}）` +
-      (plan.length > 0 ? `，内嵌页面 ${plan.length} 个: ${plan.map((p) => p.src).join(', ')}` : '') +
+      (plan.length > 0 ? `，附带文件 ${plan.length} 个: ${plan.map((p) => p.src).join(', ')}` : '') +
       '\n',
   )
 }
@@ -383,6 +451,34 @@ async function runIcons(words: string[], limitRaw: string | undefined): Promise<
   process.stderr.write(`${hits.length} 个匹配「${query}」${hits.length === limit ? `（--limit ${limit} 截断）` : ''}\n`)
 }
 
+/** `ui [关键词|组件名]`：查询 `::demo` 可用的 `@yuerchu/ui` 白名单组件与 props 契约。 */
+function runUi(words: string[], limitRaw: string | undefined): void {
+  const limit = limitRaw === undefined ? 15 : Number.parseInt(limitRaw, 10)
+  if (!Number.isInteger(limit) || limit <= 0) die(2, `--limit 必须是正整数，实际「${limitRaw}」`)
+  if (words.length === 0) {
+    process.stdout.write(`${formatCatalogIndex()}\n`)
+    return
+  }
+  const query = words.join(' ')
+  const { exact, matches } = queryUiCatalog(query, limit)
+  if (exact) {
+    process.stdout.write(`${formatComponentDetail(exact)}\n`)
+    return
+  }
+  if (matches.length === 0) {
+    die(1, `没有匹配「${query}」的 @yuerchu/ui 白名单组件（共 ${UI_COMPONENT_COUNT} 个）——运行 \`cli.mjs ui\` 查看全部`)
+  }
+  if (matches.length === 1) {
+    process.stdout.write(`${formatComponentDetail(matches[0]!)}\n`)
+    return
+  }
+  const lines = matches.map(
+    (m) => `${m.slug.padEnd(20)} [${m.category}] ${m.exports.map((e) => e.name).join(', ')}\n  ${m.summary}`,
+  )
+  process.stdout.write(`${lines.join('\n')}\n`)
+  process.stderr.write(`${matches.length} 个匹配「${query}」——指定具体组件名可查看完整 props\n`)
+}
+
 const args = parseArgs(process.argv.slice(2))
 
 if (args.cmd === '--version' || args.cmd === 'version') {
@@ -395,8 +491,9 @@ if (args.cmd === '--help' || args.cmd === 'help') {
       '  notes    --in <notes.md>  --out <out.html> [--open]   markdown 须知 → 单文件 HTML\n' +
       '  report   --in <data.json> --out <out.html> [--open]   报表 JSON → 单文件 HTML\n' +
       '  validate --in <file>                                  只校验不产出\n' +
-      '  extract  --in <out.html> [--out <src.md|.json>] [--force]  从产物无损还原源文件（缺 --out 写 stdout；内嵌页面文件写回原相对路径，已存在且不同需 --force）\n' +
+      '  extract  --in <out.html> [--out <src.md|.json>] [--force]  从产物无损还原源文件（缺 --out 写 stdout；附带 .html/.tsx 写回原相对路径，已存在且不同需 --force）\n' +
       '  icons    [关键词] [--limit N]                         搜索 :icon[…] 可用的图标名\n' +
+      '  ui       [组件名|关键词] [--limit N]                  查询 ::demo 可用的 @yuerchu/ui 白名单组件与 props\n' +
       '  --dist <dir>      chunk 库目录（默认 = cli.mjs 所在目录）\n' +
       '  --template <html> 旧 fat 模板逃生舱\n' +
       '  --version\n',
@@ -406,6 +503,11 @@ if (args.cmd === '--help' || args.cmd === 'help') {
 
 if (args.cmd === 'icons') {
   await runIcons(args.words, args.limit)
+  process.exit(0)
+}
+
+if (args.cmd === 'ui') {
+  runUi(args.words, args.limit)
   process.exit(0)
 }
 
@@ -432,5 +534,5 @@ switch (args.cmd) {
     runExtract(args.inFile, args.outFile, args.force)
     break
   default:
-    die(2, `未知子命令「${args.cmd}」。合法: notes | report | validate | extract | icons | --version`)
+    die(2, `未知子命令「${args.cmd}」。合法: notes | report | validate | extract | icons | ui | --version`)
 }

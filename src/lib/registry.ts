@@ -20,6 +20,7 @@ const formControls = new Map<string, ComponentType<never>>()
 const remarkPlugins = new Map<string, Pluggable>()
 const directiveMappers = new Map<string, DirectiveMapperHook>()
 const widgets = new Map<string, ComponentType>()
+const demos = new Map<string, ComponentType>()
 
 export function registerComponent(hName: string, comp: ComponentType<never>): void {
   components.set(hName, comp)
@@ -92,13 +93,22 @@ export function getDirectiveMapper(name: string): DirectiveMapperHook | undefine
   return directiveMappers.get(name)
 }
 
-export type WidgetSlot = 'toc'
+export type WidgetSlot = 'toc' | 'toast'
 
-/** 页面级可选部件（目录等）：CLI 按需装配，缺省 = 本文档不需要，不 fail-loud。 */
+/** 页面级可选部件（目录 / ToastRegion 等）：CLI 按需装配，缺省 = 本文档不需要，不 fail-loud。 */
 export function registerWidget(slot: WidgetSlot, comp: ComponentType): void {
   widgets.set(slot, comp)
 }
 
 export function getWidget(slot: WidgetSlot): ComponentType | undefined {
   return widgets.get(slot)
+}
+
+/** dev 或预注册 demo 组件（生产走 System.import("nv:<moduleId>.js")） */
+export function registerDemo(moduleId: string, comp: ComponentType): void {
+  demos.set(moduleId, comp)
+}
+
+export function getDemo(moduleId: string): ComponentType | undefined {
+  return demos.get(moduleId)
 }

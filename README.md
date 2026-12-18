@@ -30,8 +30,10 @@ pnpm build                     # tsc + vite 单文件构建 → dist/index.html
 pnpm release                   # 构建模板 + esbuild 打包 CLI → ~/.claude/tools/html-notes/
 pnpm gen:fixture-prerender     # 改 fixture 的公式/mermaid/图片后重生 notes.prerender.json
 pnpm gen:icons                 # 升级 @keyline-icons/react 后重生 src/icons/keyline.generated.ts
+pnpm gen:ui-catalog            # 升级 @yuerchu/ui 后重生 src/lib/ui-catalog.generated.ts（白名单 69 组件契约）
 node ~/.claude/tools/html-notes/cli.mjs extract --in x.html --out x.md   # 从产物无损还原源文件
 node ~/.claude/tools/html-notes/cli.mjs icons check                      # 搜 :icon[…] 用的图标名
+node ~/.claude/tools/html-notes/cli.mjs ui select                        # 查 ::demo 可用的 @yuerchu/ui 组件与 props
 pnpm build:plugin              # 构建 Antigravity 预览插件 → plugins/antigravity/dist/viewer.html
 pnpm pack:dist                 # release 后打预构建分发包 dist/html-notes-<v>.zip 与插件 zip
 ```
@@ -81,7 +83,7 @@ pnpm pack:dist                 # release 后打预构建分发包 dist/html-note
 - **图标（0.5.0）** `:icon[circle-check]{v=success}` 与容器的 `icon=` 覆盖：图标集 `@keyline-icons/react`
   （MIT，1000 个，stroke/rounded）。`pnpm gen:icons` 用 react-dom/server 把组件渲染成 SVG 数据表
   `src/icons/keyline.generated.ts`（337KB，**只许 cli/ import**，build-lib 按模块 id 断言）；浏览器侧的内置
-  图标（tldr 五变体 / compare / 顶栏 / 排序 / 复制 / 外链）直接具名 import 组件，rollup 摇树后只留用到的
+  图标（tldr 五变体 / 顶栏 / 排序 / 复制 / 外链）直接具名 import 组件，rollup 摇树后只留用到的
   那几个（实测共享 chunk 5.9KB）。名字 kebab-case，写错 exit 1 并给近似建议（`cli.mjs icons <关键词>`
   是主动查询入口）。emoji 门禁的报错改为直接给出等价 `:icon[…]`；codegen 末尾断言仓库里写死的图标名都存在
 - **key**：`contentKey()` cyrb53 同步哈希（mapper 在浏览器里是同步插件，WebCrypto 只有异步 API）；
@@ -148,6 +150,16 @@ map-form.ts（mapper 特判：形态→结构→表达式→**枚举笛卡尔实
 **信任契约**：字符白名单+禁词是防呆不是沙箱——表达式作者=文档作者=运行 CLI 的本人，
 与 chunk JS 同信任级。校验目标是事故（typo/缺档位）不是攻击者；不可信源表达式
 必须换受限解释器（v2 边界）。详见 `src/form/expr.ts` 头注释。
+
+## 组件交互演示与正文组件族（0.10.0 起）
+
+- **`::demo[标题]{src="./demo.tsx" summary="…"}` / `:::demo`**：直接用公开开源的 `@yuerchu/ui`（`https://github.com/Yuerchu/ui`，69 个精选白名单组件，清单见 `src/lib/ui-catalog.ts`）与 `@keyline-icons/react` 写交互原型，无需手写原生 HTML/CSS。
+  - CLI 使用纯 JS `sucrase`（零原生二进制、保住跨平台零 `node_modules` 分发 zip）把 TSX 编译为命名 `System.register` chunk；将 `import { Card, Button, Select, ListBoxItem } from '@yuerchu/ui'` 自动按导出名拆解为按组件 `ui-<slug>.js` 装配，将 `@keyline-icons/react` 从 CLI 图标表按需内联（零全表泄漏）。
+  - 外层共享唯一一份 React / React Aria / Token，`DemoErrorBoundary` 故障隔离，支持全屏与重置；CLI 静态门禁禁外链、`fetch`/XHR/WebSocket、`eval`/`new Function`、`localStorage`/cookie。
+  - 推荐外置 `.tsx` 文件（保住未编译前 Markdown 可读性与 Git diff），`cli.mjs extract` 按 sha256 无损写回原路径。
+  - 运行 `cli.mjs ui [组件名|关键词]` 查询白名单组件与 props 契约。
+- **正文组件族（未编译可读优先）**：新增 `:kbd[Cmd+K]`、`:::alert`、`:::diff`（包裹 ` ```diff `）、`:::json`（包裹 ` ```json `）、`:::stats`（Markdown 列表）、`:::dl`（`- 名称: 值`）、`:::timeline`（`- 日期 | 标题 | 说明 | 语气`），全部按需装配。
+- **`:::embed` token 透传**：`XEmbed` 自动从外层抽取 `@yuerchu/ui` 的 `@layer theme` 变量注入 `srcdoc`（零重复体积），原生 HTML 嵌入可直接引用 `var(--surface)` / `var(--border)` / `var(--accent)` 并跟随主题切换。
 
 ## 加一门高亮语言
 

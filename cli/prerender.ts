@@ -4,7 +4,7 @@ import path from 'node:path'
 import { PLAIN, resolveLanguage } from '@/highlight/languages'
 import type { Prerender } from '@/runtime/directives'
 import type { PrerenderRenderers } from '@/runtime/mapper'
-import { ASSET_MAX_BYTES, IMAGE_EXT_MIME, dataUriBytes } from '@/runtime/prerender'
+import { ASSET_MAX_BYTES, contentKey, IMAGE_EXT_MIME, dataUriBytes } from '@/runtime/prerender'
 
 /**
  * CLI 侧预渲染器：公式（KaTeX → MathML）、Mermaid（beautiful-mermaid → SVG）、
@@ -20,16 +20,20 @@ type MermaidModule = typeof import('beautiful-mermaid')
 type KeylineModule = typeof import('@/icons/keyline')
 type ShikiModule = typeof import('@/highlight/shiki')
 type FileIconModule = typeof import('@/highlight/file-icon')
+type DemoCompileModule = typeof import('./demo-compile')
 
 let katex: KatexModule | null = null
 let mermaid: MermaidModule | null = null
 let keyline: KeylineModule | null = null
 let shiki: ShikiModule | null = null
 let fileIcon: FileIconModule | null = null
+let demoCompile: DemoCompileModule | null = null
 
 const MERMAID_FENCE_RE = /`{3,}\s*mermaid\b/i
 /** 行内 `:icon[…]` 或容器的 `icon=` 覆盖 */
 const ICON_RE = /:icon\[|\bicon=/
+/** `::demo[…]` 或 `:::demo` 交互组件演示 */
+const DEMO_RE = /:{2,3}demo\b/
 /** 任意代码块（围栏或 4 空格缩进；同时兼容 markdown 原文与 report JSON 里转义后的字符串） */
 const CODE_BLOCK_RE = /`{3,}|~{3,}|(?:^|\n|\\n)(?: {4}|\t)\S/
 const CODE_LANG_RE = /(?:`{3,}|~{3,})[ \t]*([A-Za-z0-9_+#.-]+)/g
@@ -46,7 +50,8 @@ function detectCodeLanguages(source: string): Set<string> {
 export async function preloadRenderers(source: string): Promise<void> {
   if (katex === null && source.includes('$')) katex = (await import('katex')).default
   if (mermaid === null && MERMAID_FENCE_RE.test(source)) mermaid = await import('beautiful-mermaid')
-  if (keyline === null && ICON_RE.test(source)) keyline = await import('@/icons/keyline')
+  if (keyline === null && (ICON_RE.test(source) || DEMO_RE.test(source))) keyline = await import('@/icons/keyline')
+  if (demoCompile === null && DEMO_RE.test(source)) demoCompile = await import('./demo-compile')
   if (CODE_BLOCK_RE.test(source)) {
     shiki ??= await import('@/highlight/shiki')
     fileIcon ??= await import('@/highlight/file-icon')
@@ -158,6 +163,47 @@ export function createRenderers(baseDir: string, warnings: string[]): PrerenderR
       }
       // 原文逐字保存（含 BOM），extract 才能按 sha256 写回同一份字节；BOM 在生成 srcdoc 时再去掉
       return { html, bytes: buf.length, sha256: createHash('sha256').update(buf).digest('hex') }
+    },
+    demoFile(src) {
+      if (demoCompile === null) throw new Error('内部错误: demo-compile 未预加载（preloadRenderers 未调用）')
+      let decoded = src
+      try {
+        decoded = decodeURIComponent(src)
+      } catch {
+        // 原样当路径
+      }
+      const abs = path.resolve(baseDir, decoded)
+      if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+        throw new Error(`不存在（相对 ${baseDir} 解析为 ${abs}）`)
+      }
+      const ext = path.extname(abs).toLowerCase()
+      if (ext !== '.tsx' && ext !== '.jsx') throw new Error(`不是 .tsx / .jsx 文件（实际「${ext || '无扩展名'}」）`)
+      const buf = fs.readFileSync(abs)
+      let tsx: string
+      try {
+        tsx = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buf)
+      } catch {
+        throw new Error('不是 UTF-8 编码——请另存为 UTF-8')
+      }
+      const moduleId = `demo-${contentKey('demo', tsx)}`
+      const res = demoCompile.compileDemoTsx(tsx, moduleId)
+      return {
+        tsx,
+        bytes: buf.length,
+        sha256: createHash('sha256').update(buf).digest('hex'),
+        ...res,
+      }
+    },
+    demoInline(tsx, moduleId) {
+      if (demoCompile === null) throw new Error('内部错误: demo-compile 未预加载（preloadRenderers 未调用）')
+      const res = demoCompile.compileDemoTsx(tsx, moduleId)
+      const buf = Buffer.from(tsx, 'utf8')
+      return {
+        tsx,
+        bytes: buf.length,
+        sha256: createHash('sha256').update(buf).digest('hex'),
+        ...res,
+      }
     },
     icon(name) {
       if (keyline === null) throw new Error('内部错误: 图标表未预加载（preloadRenderers 未调用）')

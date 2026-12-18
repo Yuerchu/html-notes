@@ -11,8 +11,6 @@ summary: tool_call 新增 parameter_schema_snapshot 字段，确认面板改读�
 
 ## TL;DR
 
-::::cards{cols=3}
-
 :::tldr{variant=added title="parameter_schema_snapshot"}
 `tool_call` 响应新增字段，类型 `dict | null`，确认时刻的参数 schema 快照。
 :::
@@ -24,8 +22,6 @@ summary: tool_call 新增 parameter_schema_snapshot 字段，确认面板改读�
 :::tldr{variant=risk title="兼容窗口" icon=flame}
 双端未同步部署期间，旧前端读新后端会静默丢确认面板 schema——:badge[必须同版本上线]{v=danger}。
 :::
-
-::::
 
 ## 一、字段契约
 
@@ -42,32 +38,9 @@ summary: tool_call 新增 parameter_schema_snapshot 字段，确认面板改读�
 
 ## 二、代码迁移
 
-::::tabs
+代码改动直接用 `:::diff` 一屏对照，不必拆成 Before / After / Diff 多个 tab 来回切：
 
-:::tab{label="Before"}
-
-```typescript title="confirmation-panel.ts"
-const schema = chunk.parameters_schema
-if (schema) {
-  renderForm(schema)
-}
-```
-
-:::
-
-:::tab{label="After"}
-
-```typescript title="confirmation-panel.ts"
-const schema = toolCall.parameter_schema_snapshot
-if (schema !== null) {
-  renderForm(schema)
-}
-```
-
-:::
-
-:::tab{label="Diff"}
-
+:::diff{title="confirmation-panel.ts"}
 ```diff
 -const schema = chunk.parameters_schema
 -if (schema) {
@@ -76,7 +49,22 @@ if (schema !== null) {
    renderForm(schema)
  }
 ```
+:::
 
+多包管理器或跨平台命令切换才适合用 `::::tabs`：
+
+::::tabs
+
+:::tab{label="pnpm"}
+```bash
+pnpm update @foxline/sdk && pnpm typecheck
+```
+:::
+
+:::tab{label="npm"}
+```bash
+npm update @foxline/sdk && npm run typecheck
+```
 :::
 
 ::::
@@ -94,9 +82,7 @@ if (schema !== null) {
 
 ## 四、正确与错误用法
 
-::::compare
-
-:::good
+:::alert{tone=success title="正确"}
 ```python title="src/tools/confirmation.py"
 snapshot = tool.parameter_schema_snapshot
 if snapshot is None:
@@ -104,14 +90,12 @@ if snapshot is None:
 ```
 :::
 
-:::bad
-```python
+:::alert{tone=danger title="错误"}
+```python title="src/tools/confirmation.py"
 snapshot = tool.parameter_schema_snapshot or {}
 ```
 `or {}` 把「缺失」静默吞成空表单，会让前端误判为「无参数」。
 :::
-
-::::
 
 ## 五、迁移 Checklist
 
@@ -132,52 +116,59 @@ snapshot = tool.parameter_schema_snapshot or {}
 
 ## FAQ
 
-::::faq
+:::faq
 
-:::qa{q="为什么不直接透传实时 schema？"}
+### 为什么不直接透传实时 schema？
+
 确认是**时刻语义**：用户看到并批准的是快照那一刻的参数结构，实时 schema 可能在等待期间被工具作者改掉，产生「批准的不是执行的」。
-:::
 
-:::qa{q="旧数据怎么办？"}
+### 旧数据怎么办？
+
 历史 NULL 走 alembic 迁移回填，业务代码不留 `is None` 兜底链——见后端规范「历史数据缺失一律走迁移回填」。
-:::
 
-::::
+:::
 
 ## 七、价格试算（表单 directive）
 
-改动后的视频生成定价参数可在下方试算（读者可交互，输出实时重算）：
+改动后的视频生成定价参数可在下方试算（读者可交互，输出实时重算；支持 YAML 与 JSON）：
 
 :::form{id=video-price title="视频生成价格试算"}
-```json
-{
-  "fields": [
-    {
-      "kind": "segment", "name": "mode", "label": "档位", "default": "std",
-      "description": "专家档走高优先级队列",
-      "options": [
-        { "value": "std", "label": "标准" },
-        { "value": "pro", "label": "专家" }
-      ]
-    },
-    {
-      "kind": "select", "name": "duration", "label": "时长", "default": "5",
-      "options": [
-        { "value": "5", "label": "5 秒" },
-        { "value": "10", "label": "10 秒" }
-      ]
-    },
-    { "kind": "switch", "name": "audio", "label": "生成音频", "description": "附加费 2 积分", "default": false },
-    { "kind": "slider", "name": "qty", "label": "数量", "min": 1, "max": 4, "step": 1, "default": 1, "unit": "个" }
-  ],
-  "outputs": [
-    {
-      "label": "预估价格",
-      "expr": "(({std:4,pro:8})[mode]+(audio?2:0))*(({\"5\":1,\"10\":2})[duration])*qty",
-      "unit": "积分", "precision": 2, "emphasis": true
-    }
-  ]
-}
+```yaml
+fields:
+  - kind: segment
+    name: mode
+    label: 档位
+    default: std
+    description: 专家档走高优先级队列
+    options:
+      - { value: std, label: 标准 }
+      - { value: pro, label: 专家 }
+  - kind: select
+    name: duration
+    label: 时长
+    default: "5"
+    options:
+      - { value: "5", label: 5 秒 }
+      - { value: "10", label: 10 秒 }
+  - kind: switch
+    name: audio
+    label: 生成音频
+    description: 附加费 2 积分
+    default: false
+  - kind: slider
+    name: qty
+    label: 数量
+    min: 1
+    max: 4
+    step: 1
+    default: 1
+    unit: 个
+outputs:
+  - label: 预估价格
+    expr: '((({std:4,pro:8})[mode]+(audio?2:0))*(({"5":1,"10":2})[duration])*qty)'
+    unit: 积分
+    precision: 2
+    emphasis: true
 ```
 :::
 
@@ -228,6 +219,53 @@ document.getElementById('t').onclick=()=>{const d=document.querySelector('.dot')
 ::embed[密钥管理演示]{src="./demo.html" height=320 summary="三个页面之间切换；用量页有一个外部链接" scripts}
 
 ::webpage[示例网站]{src="https://example.com" height=360}
+
+## 十、正文组件族（0.10.0）
+
+页内搜索快捷键 :kbd[Cmd+K]，关闭全屏按 :kbd[Esc]。
+
+:::alert{tone=warning title="并发回退注意"}
+非幂等请求上游超时后直接失败，不切备选渠道。
+:::
+
+:::stats{cols=3}
+- 首选估算 | 50.00 FC | delta=-16.7% positive=down | 较官方直连节省
+- 预扣上界 | 60.00 FC | 按最贵候选锁定
+- 候选链路 | 3 条 | B → C → 官方
+:::
+
+:::dl{variant=bordered}
+- schema_id: `video-model-a`
+- 路由接口: `POST /api/v1/generators/routing-dry-run`
+- 扣费行为: 纯只读模拟，不建单、不调上游 :badge[无副作用]{v=success}
+:::
+
+:::diff{title="routing.yaml"}
+```diff
+ fallback_strategy: priority
+-fallback_max_candidates: 2
++fallback_max_candidates: 3
+ dry_run_enabled: true
+```
+:::
+
+:::json{title="dry-run 响应示例" depth=2 searchable}
+```json
+{
+  "schema_id": "video-model-a",
+  "selected": "relay_b_video_a",
+  "candidates": [
+    { "id": "relay_b_video_a", "priority": 30, "estimate_fc": 50.0 },
+    { "id": "official_video_a", "priority": 10, "estimate_fc": 60.0 }
+  ]
+}
+```
+:::
+
+:::timeline
+- 2026-12-10 | v0.9.0 上线 | 代码高亮迁至 CLI 预渲染 | success
+- 2026-12-15 14:30 | 路由试算上线 | 新增 dry-run 接口与候选链路回退
+:::
 
 [^1]: 脚注示例——回跳字符用 ↑（默认的 U+21A9 属于 Extended_Pictographic，正文里也写不了）。
 

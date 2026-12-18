@@ -5,12 +5,12 @@ import './flow.css'
 
 /**
  * `:::flow` + 内嵌 `::step[标签]{sub="副标题" icon=database}` → 数据流图。
- * 桌面横排箭头；640px 以下竖排、箭头旋转 90°。
+ * ≤4 步在桌面端横排箭头；>4 步或 640px 以下自动竖排、箭头旋转 90°，避免折行后第二行行首箭头悬空。
  */
 export function XFlow({ children }: { children?: ReactNode }) {
   const steps = Children.toArray(children).filter((c) => isValidElement(c) && c.type === XStep)
   return (
-    <div className="nv-flow-chart">
+    <div className="nv-flow-chart" data-vertical={steps.length > 4 ? '' : undefined}>
       {steps.map((step, i) => (
         <div key={i} className="nv-flow-chart__cell">
           {i > 0 && (

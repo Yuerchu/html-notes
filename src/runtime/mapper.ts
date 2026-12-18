@@ -1,6 +1,7 @@
 import { PLAIN, resolveLanguage } from '@/highlight/languages'
 import { getDirectiveMapper, hasComponent, hasFormControl } from '@/lib/registry'
 import { DIRECTIVES, emptyPrerender, getDirective, type DirectiveKind, type EmbedFile, type Prerender } from './directives'
+import type { DemoCompiledResult } from './map-demo'
 import {
   ASSET_WARN_BYTES,
   codePrerenderKey,
@@ -55,6 +56,10 @@ export interface PrerenderRenderers {
   icon(name: string): string
   /** `::embed{src=…}` 的 demo 文件（相对 md 目录），读成 UTF-8 原文 + 字节数 + sha256 */
   embedFile(src: string): EmbedFile
+  /** `::demo{src=…}` 的 .tsx 文件：读 UTF-8 原文并经 sucrase 编译为 SystemJS chunk */
+  demoFile(src: string): DemoCompiledResult
+  /** `:::demo` 内联 TSX：经 sucrase 编译为 SystemJS chunk */
+  demoInline(tsx: string, moduleId: string): DemoCompiledResult
   /** 代码块（Shiki 双主题高亮 + material 文件图标） */
   code(
     code: string,
@@ -128,6 +133,14 @@ function mapNode(node: DirectiveNode, directiveAncestors: string[], ctx: Ctx): v
   const spec = getDirective(node.name)
 
   if (!spec) {
+    if (node.name === 'compare' || node.name === 'good' || node.name === 'bad') {
+      fail(
+        errors,
+        node,
+        `「${node.name}」已弃用（双栏并排嵌代码易触发水平滚动）——代码对比请改用 :::diff{title=…} 或 ::::tabs，正反做法说明请改用竖排 :::alert{tone=success} / :::alert{tone=danger}`,
+      )
+      return
+    }
     const valid = Object.keys(DIRECTIVES).join(', ')
     fail(
       errors,
@@ -379,22 +392,26 @@ interface Ctx {
  * 行内 directive。注册表里的名字全是字母开头，这类节点永远不可能合法——按字面还原成文本
  * （含 [label] 与 {attrs}），而不是报「未知 directive」逼作者把时间写成「14 点 01 分」。
  */
-function literalizeNumericDirectives(children: Node[]): void {
+function literalizeNumericDirectives(node: Node): void {
+  const children = node.children
+  if (!children) return
   for (let i = 0; i < children.length; i++) {
     const c = children[i] as DirectiveNode
-    if (c.type !== 'textDirective' || /^[A-Za-z]/.test(c.name)) continue
-    const label = c.children && c.children.length > 0 ? `[${mdText(c)}]` : ''
-    const attrs = Object.entries(c.attributes ?? {})
-    const attrText =
-      attrs.length > 0
-        ? `{${attrs.map(([k, v]) => (v === '' || v === null || v === undefined ? k : `${k}=${v}`)).join(' ')}}`
-        : ''
-    children[i] = { type: 'text', value: `:${c.name}${label}${attrText}`, position: c.position }
+    if (c.type === 'textDirective' && !/^[A-Za-z]/.test(c.name)) {
+      const label = c.children && c.children.length > 0 ? `[${mdText(c)}]` : ''
+      const attrs = Object.entries(c.attributes ?? {})
+      const attrText =
+        attrs.length > 0
+          ? `{${attrs.map(([k, v]) => (v === '' || v === null || v === undefined ? k : `${k}=${v}`)).join(' ')}}`
+          : ''
+      children[i] = { type: 'text', value: `:${c.name}${label}${attrText}`, position: c.position }
+      continue
+    }
+    literalizeNumericDirectives(c)
   }
 }
 
 function walkTree(node: Node, directiveAncestors: string[], ctx: Ctx): void {
-  if (node.children) literalizeNumericDirectives(node.children)
   const isDirective = node.type in KIND_BY_TYPE
   if (isDirective) mapNode(node as DirectiveNode, directiveAncestors, ctx)
   else if (node.type === 'heading') {
@@ -422,6 +439,8 @@ export function collectDirectiveErrors(
   opts: MapperOptions = { prerender: emptyPrerender() },
 ): string[] {
   const errors: string[] = []
+  // 先整树还原数字开头的伪 textDirective（如 14:30 / 3:2），避免容器钩子在子树遍历前读 mdText 丢掉 `:30`
+  literalizeNumericDirectives(tree as Node)
   walkTree(tree as Node, [], { errors, warnings, opts, slug: createSlugger() })
   return errors
 }

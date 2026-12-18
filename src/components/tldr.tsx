@@ -55,8 +55,8 @@ export function XTldr({
   )
 }
 
-/** `:::cards{cols=3}` → TL;DR 卡片栅格。 */
-export function XCards({ cols = '2', children }: { cols?: '2' | '3'; children?: ReactNode }) {
+/** `::::cards` → TL;DR 双列栅格（最多 2 列，标题含长标识符时建议直接写全宽 `:::tldr`）。 */
+export function XCards({ cols = '2', children }: { cols?: '2'; children?: ReactNode }) {
   return (
     <div className="nv-cards" data-cols={cols}>
       {children}
